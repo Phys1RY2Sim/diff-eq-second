@@ -1,1545 +1,819 @@
 <!DOCTYPE html>
 <html lang="ja">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>2階線形微分方程式 ビジュアライザー</title>
-    <!-- Tailwind CSS -->
-    <script src="https://cdn.tailwindcss.com"></script>
-    <!-- Google Fonts: Inter & Noto Sans JP -->
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+JP:wght@400;500;700&family=STIX+Two+Text:ital,wght@0,500;0,700;1,500;1,700&display=swap" rel="stylesheet">
-    <style>
-        body {
-            font-family: 'Inter', 'Noto Sans JP', sans-serif;
-            background-color: #f8fafc;
-            color: #1e293b;
-        }
-        .math-font {
-            font-family: 'STIX Two Text', 'Times New Roman', serif;
-        }
-        /* 分数表示用スタイル */
-        .frac {
-            display: inline-flex;
-            flex-direction: column;
-            align-items: center;
-            vertical-align: middle;
-            margin: 0 0.15em;
-            line-height: 1.05;
-        }
-        .frac > span:first-child {
-            border-bottom: 1.5px solid currentColor;
-            padding: 0 0.15em 0.08em;
-        }
-        .frac > span:last-child {
-            padding: 0.08em 0.15em 0;
-        }
-        /* スライダーのカスタマイズ */
-        input[type="range"] {
-            -webkit-appearance: none;
-            appearance: none;
-            height: 6px;
-            border-radius: 9999px;
-            background: #e2e8f0;
-            outline: none;
-        }
-        input[type="range"]::-webkit-slider-thumb {
-            -webkit-appearance: none;
-            appearance: none;
-            width: 18px;
-            height: 18px;
-            border-radius: 50%;
-            background: #4f46e5;
-            cursor: pointer;
-            border: 2px solid #ffffff;
-            box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25);
-            transition: transform 0.12s ease, background-color 0.12s ease;
-        }
-        input[type="range"]::-webkit-slider-thumb:hover {
-            transform: scale(1.15);
-            background: #4338ca;
-        }
-        input[type="range"]::-moz-range-thumb {
-            width: 18px;
-            height: 18px;
-            border-radius: 50%;
-            background: #4f46e5;
-            cursor: pointer;
-            border: 2px solid #ffffff;
-            box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25);
-        }
-        canvas {
-            touch-action: none;
-        }
-    </style>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>2階線形微分方程式ビューア</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  /* layout: 操作パネル（左） + 判定・ばねアニメ付き x–t / dx/dt–t グラフ・解析解（右）。スマホでは1列 */
+  --bg:#eef1f4; --panel:#ffffff; --ink:#18202b; --muted:#5b6676; --line:#d5dbe3;
+  --accent:#2747c9; --x:#2747c9; --v:#c4572a; --ghost:#a3acb9; --mass:#33404f; --heat:#8a94a3;
+  --osc:#2747c9; --over:#1f7a52; --crit:#a86a00; --warn:#b42318;
+  --font-body:"IBM Plex Sans JP","Hiragino Sans","Noto Sans JP",system-ui,sans-serif;
+  --font-mono:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;
+  --font-math:"Times New Roman","STIX Two Text","Cambria Math",serif;
+  color-scheme:light;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#11151b; --panel:#1a2029; --ink:#e7ebf0; --muted:#9aa5b4; --line:#2e3744;
+    --accent:#8ea3ff; --x:#8ea3ff; --v:#f08a5d; --ghost:#55606f; --mass:#c9d2dd; --heat:#6f7a89;
+    --osc:#8ea3ff; --over:#4fc08d; --crit:#e0a73a; --warn:#ff7a6b;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#11151b; --panel:#1a2029; --ink:#e7ebf0; --muted:#9aa5b4; --line:#2e3744;
+  --accent:#8ea3ff; --x:#8ea3ff; --v:#f08a5d; --ghost:#55606f; --mass:#c9d2dd; --heat:#6f7a89;
+  --osc:#8ea3ff; --over:#4fc08d; --crit:#e0a73a; --warn:#ff7a6b;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font-family:var(--font-body);font-size:15px;line-height:1.6}
+.wrap{max-width:1180px;margin:0 auto;padding:16px max(16px,env(safe-area-inset-left)) 32px}
+header{display:flex;flex-direction:column;gap:4px;margin-bottom:14px}
+h1{font-size:1.3rem;margin:0;text-wrap:balance;font-weight:700}
+.sub{color:var(--muted);font-size:.9rem;margin:0}
+.eq{font-family:var(--font-mono);font-size:1.15rem;font-weight:600;padding:10px 14px;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow-x:auto;white-space:nowrap}
+.eq .coef{color:var(--accent)}
+.grid{display:grid;grid-template-columns:340px 1fr;gap:16px;align-items:start;margin-top:14px}
+@media (max-width:820px){.grid{grid-template-columns:1fr}}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px;display:flex;flex-direction:column;gap:12px}
+.panel h2{font-size:.85rem;font-weight:700;color:var(--muted);margin:0;letter-spacing:.04em}
+.ctrl{display:grid;grid-template-columns:54px 1fr 78px;gap:10px;align-items:center}
+.ctrl label{font-family:var(--font-mono);font-weight:600}
+.ctrl input[type=range]{width:100%;accent-color:var(--accent);height:28px}
+.ctrl input[type=number]{width:100%;font-family:var(--font-mono);font-size:.95rem;padding:5px 6px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);font-variant-numeric:tabular-nums}
+.ctrl input[type=number].bad{border-color:var(--warn);outline:1px solid var(--warn)}
+.err{color:var(--warn);font-size:.85rem;margin:0}
+.err:empty{display:none}
+.btns{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+button,select{font-family:var(--font-body);font-size:.88rem;padding:7px 12px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+button:hover,select:hover{border-color:var(--accent)}
+button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+:root[data-theme="dark"] button.primary{color:#0f1420}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) button.primary{color:#0f1420}}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.check{display:flex;align-items:center;gap:8px;font-size:.9rem}
+.check input{width:18px;height:18px;accent-color:var(--accent)}
+hr{border:0;border-top:1px solid var(--line);margin:0}
+.disc{font-family:var(--font-mono);font-variant-numeric:tabular-nums;font-size:.95rem;overflow-x:auto;white-space:nowrap}
+.chips{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.chip{border:1.5px solid var(--line);border-radius:10px;padding:8px 6px;text-align:center;font-size:.85rem;color:var(--muted);line-height:1.35}
+.chip b{display:block;font-size:.95rem}
+.chip.on{color:#fff;border-color:transparent}
+.chip.on.k-real{background:var(--over)}
+.chip.on.k-complex{background:var(--osc)}
+.chip.on.k-double{background:var(--crit)}
+:root[data-theme="dark"] .chip.on{color:#0f1420}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .chip.on{color:#0f1420}}
+.behav{font-size:1rem;font-weight:700;margin:0}
+.behav small{display:block;font-weight:400;color:var(--muted);font-size:.85rem}
+.right{display:flex;flex-direction:column;gap:12px}
+.plot{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 12px 6px}
+.plot-head{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap}
+.plot-head h3{margin:0;font-size:.95rem}
+.legend{display:flex;gap:14px;font-size:.8rem;color:var(--muted)}
+.legend span::before{content:"";display:inline-block;width:18px;height:3px;border-radius:2px;margin-right:6px;vertical-align:middle;background:var(--sw)}
+.legend .g::before{background:none;border-top:2px dashed var(--ghost);height:0}
+.cv{position:relative;width:100%;height:310px}
+.cv.short{height:220px}
+@media (max-width:820px){.cv{height:270px}.cv.short{height:200px}}
+canvas{display:block;width:100%;height:100%}
+.player{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 12px;display:flex;flex-direction:column;gap:8px;position:sticky;top:0;z-index:2}
+.player .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.player input[type=range]{flex:1;min-width:140px;accent-color:var(--accent);height:28px}
+#play{min-width:96px}
+.readout{font-family:var(--font-mono);font-variant-numeric:tabular-nums;font-size:.9rem;display:flex;gap:16px;flex-wrap:wrap}
+.readout .rx{color:var(--x)} .readout .rv{color:var(--v)}
+.note{color:var(--muted);font-size:.82rem;margin:0}
+.dbl-label{font-size:.85rem;color:var(--muted)}
+.en-read{font-family:var(--font-mono);font-variant-numeric:tabular-nums;font-size:.85rem;display:flex;gap:14px;flex-wrap:wrap}
+.en-read .k{color:var(--v)} .en-read .u{color:var(--x)} .en-read .h{color:var(--heat)}
+.legend .sw-e::before{height:4px;background:var(--ink)}
+.legend .sw-h::before{height:10px;background:var(--heat)}
+.math{font-family:var(--font-math);font-size:1.12rem;line-height:1.9;overflow-x:auto}
+.math i{font-style:italic}
+.math sup{font-size:.72em}
+.math .lbl{font-family:var(--font-body);font-size:.82rem;color:var(--muted);display:block;line-height:1.4;margin-top:6px}
+.math .final{color:var(--x);font-weight:600}
+.math div{white-space:nowrap}
+</style>
 </head>
-<body class="min-h-screen flex flex-col">
+<body>
+<div class="wrap">
+  <header>
+    <h1>2階線形微分方程式ビューア</h1>
+    <p class="sub">係数を動かして、解のふるまいがどう変わるか確かめよう。操作はあなたの画面だけに反映されます。</p>
+  </header>
 
-    <!-- ヘッダー -->
-    <header class="bg-white border-b border-slate-200 sticky top-0 z-20 shadow-sm">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
-            <div class="flex items-center gap-3">
-                <div class="w-9 h-9 rounded-xl bg-indigo-600 text-white flex items-center justify-center font-bold math-font text-lg shadow-sm">
-                    ẍ
-                </div>
-                <div>
-                    <h1 class="text-base sm:text-lg font-bold text-slate-900 leading-tight">
-                        2階線形微分方程式 ビジュアライザー
-                    </h1>
-                    <p class="text-xs text-slate-500">
-                        係数の変化による運動（位置・速度）と解の分類を確かめる（各端末で独立動作）
-                    </p>
-                </div>
-            </div>
-            <!-- 現在の方程式リアルタイム表示 -->
-            <div id="equation-display" class="bg-slate-50 border border-slate-200 rounded-xl px-4 py-1.5 text-base sm:text-lg math-font text-slate-800 flex items-center justify-center self-start sm:self-auto shadow-inner">
-                <!-- JSで動的にレンダリング -->
-            </div>
+  <div class="eq" id="eq" aria-live="polite"></div>
+
+  <div class="grid">
+    <section class="panel" aria-label="操作パネル">
+      <h2>係数</h2>
+      <div id="coef"></div>
+      <p class="note">ばねモデルでは a = 質量 m、b = 減衰係数、c = ばね定数 k に対応します。</p>
+      <p class="err" id="err"></p>
+      <div class="btns">
+        <span class="dbl-label">重解になるよう</span>
+        <button type="button" id="btn-double-a">a を合わせる</button>
+        <button type="button" id="btn-double-b">b を合わせる</button>
+        <button type="button" id="btn-double">c を合わせる</button>
+      </div>
+      <hr>
+      <h2>初期条件</h2>
+      <div id="init"></div>
+      <hr>
+      <h2>表示</h2>
+      <div id="disp"></div>
+      <label class="check"><input type="checkbox" id="lock"> 縦軸の範囲を固定する</label>
+      <div class="btns">
+        <button type="button" class="primary" id="btn-ghost">今のグラフを比較用に残す</button>
+        <button type="button" id="btn-clear">比較を消す</button>
+        <button type="button" id="btn-reset">初期値に戻す</button>
+      </div>
+    </section>
+
+    <div class="right">
+      <section class="panel" aria-label="解の種類の判定">
+        <h2>特性方程式の解の判定</h2>
+        <div class="disc" id="disc"></div>
+        <div class="chips">
+          <div class="chip k-real" id="chip-real">(a)<b>2つの実数解</b>D &gt; 0</div>
+          <div class="chip k-complex" id="chip-complex">(b)<b>虚数解</b>D &lt; 0</div>
+          <div class="chip k-double" id="chip-double">(c)<b>重解</b>D = 0</div>
         </div>
-    </header>
+        <p class="behav" id="behav"></p>
+      </section>
 
-    <!-- メインコンテンツ -->
-    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-5">
-        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-
-            <!-- 左カラム: コントロールパネル & 自動判定カード -->
-            <section class="lg:col-span-4 space-y-4">
-
-                <!-- 解の自動判定カード（数式は非表示） -->
-                <div id="classification-card" class="bg-white rounded-2xl border-2 border-indigo-200 p-4 shadow-sm transition-colors duration-200">
-                    <div class="flex items-center justify-between mb-2">
-                        <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">特性方程式の解の判定</span>
-                        <span id="discriminant-sign" class="text-xs font-bold px-2.5 py-0.5 rounded-full bg-indigo-100 text-indigo-800 math-font">
-                            D &lt; 0
-                        </span>
-                    </div>
-                    <div class="flex items-start gap-3">
-                        <div id="class-badge" class="shrink-0 w-10 h-10 rounded-xl bg-indigo-600 text-white font-bold text-lg flex items-center justify-center shadow-sm">
-                            (b)
-                        </div>
-                        <div class="min-w-0">
-                            <h2 id="class-title" class="text-lg font-bold text-slate-900 leading-snug">
-                                共役複素数解
-                            </h2>
-                            <p id="class-physical" class="text-sm font-medium text-indigo-700 mt-0.5">
-                                物理的挙動：減衰振動
-                            </p>
-                        </div>
-                    </div>
-                    <p id="class-hint" class="text-xs text-slate-600 mt-3 pt-2.5 border-t border-slate-100 leading-relaxed">
-                        振動しながら振幅が徐々に小さくなります。係数 b を増やすとどう変化するか確認してみましょう。
-                    </p>
-                </div>
-
-                <!-- 係数コントロールパネル -->
-                <div class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm space-y-4">
-                    <div class="flex items-center justify-between">
-                        <h3 class="text-sm font-bold text-slate-800">方程式の係数</h3>
-                        <span class="text-xs text-slate-400 math-font">a ẍ + b ẋ + c x = 0</span>
-                    </div>
-
-                    <!-- 係数 a -->
-                    <div class="space-y-1.5">
-                        <div class="flex items-center justify-between">
-                            <label for="slider-a" class="text-sm font-medium text-slate-700">
-                                <span class="math-font italic font-bold text-indigo-700 text-base">a</span>
-                                <span class="text-xs text-slate-500 ml-1">（質量 m に相当）</span>
-                            </label>
-                            <input type="number" id="input-a" value="1.0" step="0.1" min="0.1" max="20"
-                                class="w-20 text-right text-sm font-semibold text-slate-800 bg-slate-50 border border-slate-200 rounded-lg px-2 py-1 focus:ring-2 focus:ring-indigo-500 focus:outline-none">
-                        </div>
-                        <input type="range" id="slider-a" min="0.1" max="10" step="0.1" value="1.0" class="w-full">
-                    </div>
-
-                    <!-- 係数 b -->
-                    <div class="space-y-1.5">
-                        <div class="flex items-center justify-between">
-                            <label for="slider-b" class="text-sm font-medium text-slate-700">
-                                <span class="math-font italic font-bold text-emerald-700 text-base">b</span>
-                                <span class="text-xs text-slate-500 ml-1">（抵抗係数 γ に相当）</span>
-                            </label>
-                            <input type="number" id="input-b" value="0.8" step="0.1" min="-5" max="30"
-                                class="w-20 text-right text-sm font-semibold text-slate-800 bg-slate-50 border border-slate-200 rounded-lg px-2 py-1 focus:ring-2 focus:ring-indigo-500 focus:outline-none">
-                        </div>
-                        <input type="range" id="slider-b" min="-1" max="15" step="0.1" value="0.8" class="w-full">
-                    </div>
-
-                    <!-- 係数 c -->
-                    <div class="space-y-1.5">
-                        <div class="flex items-center justify-between">
-                            <label for="slider-c" class="text-sm font-medium text-slate-700">
-                                <span class="math-font italic font-bold text-amber-700 text-base">c</span>
-                                <span class="text-xs text-slate-500 ml-1">（ばね定数 k に相当）</span>
-                            </label>
-                            <input type="number" id="input-c" value="4.0" step="0.1" min="-10" max="50"
-                                class="w-20 text-right text-sm font-semibold text-slate-800 bg-slate-50 border border-slate-200 rounded-lg px-2 py-1 focus:ring-2 focus:ring-indigo-500 focus:outline-none">
-                        </div>
-                        <input type="range" id="slider-c" min="0" max="25" step="0.1" value="4.0" class="w-full">
-                    </div>
-
-                    <!-- 重解ピンポイント設定ボタン -->
-                    <div class="pt-1">
-                        <button id="btn-set-critical" type="button"
-                            class="w-full py-2 px-3 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-xs font-semibold transition-colors flex items-center justify-center gap-1.5">
-                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/>
-                            </svg>
-                            現在の a, c でちょうど重解 (D = 0) に合わせる
-                        </button>
-                    </div>
-
-                    <!-- プリセットボタン -->
-                    <div class="pt-2 border-t border-slate-100">
-                        <p class="text-xs font-semibold text-slate-500 mb-2">代表的なパターンを試す</p>
-                        <div class="grid grid-cols-2 gap-2">
-                            <button type="button" data-preset="underdamped"
-                                class="preset-btn py-2 px-2.5 rounded-xl bg-slate-50 hover:bg-indigo-50 hover:text-indigo-700 hover:border-indigo-200 border border-slate-200 text-xs font-medium text-slate-700 transition-colors text-left">
-                                <span class="font-bold text-indigo-600">(b)</span> 減衰振動
-                            </button>
-                            <button type="button" data-preset="critical"
-                                class="preset-btn py-2 px-2.5 rounded-xl bg-slate-50 hover:bg-amber-50 hover:text-amber-700 hover:border-amber-200 border border-slate-200 text-xs font-medium text-slate-700 transition-colors text-left">
-                                <span class="font-bold text-amber-600">(c)</span> 重解 (臨界)
-                            </button>
-                            <button type="button" data-preset="overdamped"
-                                class="preset-btn py-2 px-2.5 rounded-xl bg-slate-50 hover:bg-emerald-50 hover:text-emerald-700 hover:border-emerald-200 border border-slate-200 text-xs font-medium text-slate-700 transition-colors text-left">
-                                <span class="font-bold text-emerald-600">(a)</span> 2つの実数解
-                            </button>
-                            <button type="button" data-preset="harmonic"
-                                class="preset-btn py-2 px-2.5 rounded-xl bg-slate-50 hover:bg-sky-50 hover:text-sky-700 hover:border-sky-200 border border-slate-200 text-xs font-medium text-slate-700 transition-colors text-left">
-                                <span class="font-bold text-sky-600">(d)</span> 単振動 (b=0)
-                            </button>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- 初期条件 & 表示オプション -->
-                <div class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm space-y-4">
-                    <h3 class="text-sm font-bold text-slate-800">初期条件・表示設定</h3>
-
-                    <!-- 初期位置 x(0) -->
-                    <div class="space-y-1">
-                        <div class="flex items-center justify-between">
-                            <label for="slider-x0" class="text-xs font-medium text-slate-700">
-                                初期位置 <span class="math-font italic font-bold text-sm">x(0)</span>
-                            </label>
-                            <input type="number" id="input-x0" value="2.0" step="0.1" min="-5" max="5"
-                                class="w-16 text-right text-xs font-semibold text-slate-800 bg-slate-50 border border-slate-200 rounded-lg px-2 py-1">
-                        </div>
-                        <input type="range" id="slider-x0" min="-3" max="3" step="0.1" value="2.0" class="w-full">
-                    </div>
-
-                    <!-- 初速度 v(0) -->
-                    <div class="space-y-1">
-                        <div class="flex items-center justify-between">
-                            <label for="slider-v0" class="text-xs font-medium text-slate-700">
-                                初速度 <span class="math-font italic font-bold text-sm">v(0) = dx/dt|<sub>0</sub></span>
-                            </label>
-                            <input type="number" id="input-v0" value="0.0" step="0.1" min="-10" max="10"
-                                class="w-16 text-right text-xs font-semibold text-slate-800 bg-slate-50 border border-slate-200 rounded-lg px-2 py-1">
-                        </div>
-                        <input type="range" id="slider-v0" min="-5" max="5" step="0.1" value="0.0" class="w-full">
-                    </div>
-
-                    <!-- 時間範囲とスケール・比較設定 -->
-                    <div class="pt-2 border-t border-slate-100 space-y-3">
-                        <div class="flex items-center justify-between gap-2">
-                            <span class="text-xs font-medium text-slate-600">横軸（時間範囲）</span>
-                            <div class="inline-flex rounded-lg bg-slate-100 p-0.5">
-                                <button type="button" data-tmax="5" class="tmax-btn px-2.5 py-1 text-xs font-medium rounded-md text-slate-600 hover:text-slate-900">5s</button>
-                                <button type="button" data-tmax="10" class="tmax-btn px-2.5 py-1 text-xs font-semibold rounded-md bg-white text-indigo-700 shadow-sm">10s</button>
-                                <button type="button" data-tmax="20" class="tmax-btn px-2.5 py-1 text-xs font-medium rounded-md text-slate-600 hover:text-slate-900">20s</button>
-                                <button type="button" data-tmax="30" class="tmax-btn px-2.5 py-1 text-xs font-medium rounded-md text-slate-600 hover:text-slate-900">30s</button>
-                            </div>
-                        </div>
-
-                        <!-- 比較用ゴースト曲線ボタン -->
-                        <div class="flex gap-2">
-                            <button id="btn-save-ghost" type="button"
-                                class="flex-1 py-2 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition-colors">
-                                今の軌跡を比較用に残す
-                            </button>
-                            <button id="btn-clear-ghost" type="button"
-                                class="hidden py-2 px-3 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-semibold transition-colors">
-                                消去
-                            </button>
-                        </div>
-
-                        <!-- 縦軸スケール固定トグル -->
-                        <label class="flex items-center justify-between cursor-pointer select-none pt-1">
-                            <span class="text-xs font-medium text-slate-600">縦軸スケールを固定して比較する</span>
-                            <input type="checkbox" id="toggle-lock-y" class="w-4 h-4 text-indigo-600 rounded border-slate-300 focus:ring-indigo-500">
-                        </label>
-                    </div>
-                </div>
-            </section>
-
-            <!-- 右カラム: グラフ2枚 & 物理アニメーション -->
-            <section class="lg:col-span-8 space-y-4">
-
-                <!-- グラフ上部: 現在の解が (a)〜(d) のどれに対応するかのインジケーター -->
-                <div class="bg-white rounded-2xl border border-slate-200 p-3 sm:p-3.5 shadow-sm">
-                    <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
-                        <span class="text-xs font-bold text-slate-600">現在の解の分類（a〜d 対応）</span>
-                        <span id="graph-top-status" class="text-xs font-bold text-indigo-700">
-                            (b) 共役複素数解・減衰振動
-                        </span>
-                    </div>
-                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                        <div id="pill-a" class="flex items-center gap-2 px-2.5 py-2 rounded-xl border border-slate-200 bg-slate-50 text-slate-400 transition-all duration-200">
-                            <span class="pill-badge shrink-0 w-6 h-6 rounded-lg bg-slate-200 text-slate-500 font-bold text-xs flex items-center justify-center">(a)</span>
-                            <div class="min-w-0 leading-tight">
-                                <div class="text-xs font-bold truncate">2つの実数解</div>
-                                <div class="text-[10px] math-font opacity-80">D &gt; 0</div>
-                            </div>
-                        </div>
-                        <div id="pill-b" class="flex items-center gap-2 px-2.5 py-2 rounded-xl border border-slate-200 bg-slate-50 text-slate-400 transition-all duration-200">
-                            <span class="pill-badge shrink-0 w-6 h-6 rounded-lg bg-slate-200 text-slate-500 font-bold text-xs flex items-center justify-center">(b)</span>
-                            <div class="min-w-0 leading-tight">
-                                <div class="text-xs font-bold truncate">共役複素数解</div>
-                                <div class="text-[10px] math-font opacity-80">D &lt; 0, b ≠ 0</div>
-                            </div>
-                        </div>
-                        <div id="pill-c" class="flex items-center gap-2 px-2.5 py-2 rounded-xl border border-slate-200 bg-slate-50 text-slate-400 transition-all duration-200">
-                            <span class="pill-badge shrink-0 w-6 h-6 rounded-lg bg-slate-200 text-slate-500 font-bold text-xs flex items-center justify-center">(c)</span>
-                            <div class="min-w-0 leading-tight">
-                                <div class="text-xs font-bold truncate">重解</div>
-                                <div class="text-[10px] math-font opacity-80">D = 0</div>
-                            </div>
-                        </div>
-                        <div id="pill-d" class="flex items-center gap-2 px-2.5 py-2 rounded-xl border border-slate-200 bg-slate-50 text-slate-400 transition-all duration-200">
-                            <span class="pill-badge shrink-0 w-6 h-6 rounded-lg bg-slate-200 text-slate-500 font-bold text-xs flex items-center justify-center">(d)</span>
-                            <div class="min-w-0 leading-tight">
-                                <div class="text-xs font-bold truncate">単振動</div>
-                                <div class="text-[10px] math-font opacity-80">D &lt; 0, b = 0</div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- グラフ1: x - t グラフ -->
-                <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
-                    <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
-                        <div class="flex items-center gap-2">
-                            <span class="w-3 h-3 rounded-full bg-indigo-600"></span>
-                            <h3 class="text-sm sm:text-base font-bold text-slate-800">
-                                位置のグラフ <span class="math-font italic font-normal text-slate-600 ml-1">x(t) - t</span>
-                            </h3>
-                        </div>
-                        <div class="flex items-center gap-3 text-xs">
-                            <span id="ghost-legend-x" class="hidden items-center gap-1.5 text-slate-400">
-                                <span class="inline-block w-4 border-t-2 border-dashed border-slate-400"></span>
-                                比較軌跡
-                            </span>
-                            <span id="readout-x" class="font-mono bg-slate-100 text-slate-700 px-2.5 py-1 rounded-lg min-w-[140px] text-center">
-                                グラフ上をなぞって確認
-                            </span>
-                        </div>
-                    </div>
-                    <div class="relative w-full h-56 sm:h-64">
-                        <canvas id="canvas-x" class="w-full h-full block rounded-xl bg-slate-50/50 border border-slate-100 cursor-crosshair"></canvas>
-                    </div>
-                </div>
-
-                <!-- グラフ2: dx/dt - t グラフ -->
-                <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
-                    <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
-                        <div class="flex items-center gap-2">
-                            <span class="w-3 h-3 rounded-full bg-rose-600"></span>
-                            <h3 class="text-sm sm:text-base font-bold text-slate-800">
-                                速度のグラフ <span class="math-font italic font-normal text-slate-600 ml-1">dx/dt - t</span>
-                            </h3>
-                        </div>
-                        <div class="flex items-center gap-3 text-xs">
-                            <span id="ghost-legend-v" class="hidden items-center gap-1.5 text-slate-400">
-                                <span class="inline-block w-4 border-t-2 border-dashed border-slate-400"></span>
-                                比較軌跡
-                            </span>
-                            <span id="readout-v" class="font-mono bg-slate-100 text-slate-700 px-2.5 py-1 rounded-lg min-w-[140px] text-center">
-                                グラフ上をなぞって確認
-                            </span>
-                        </div>
-                    </div>
-                    <div class="relative w-full h-56 sm:h-64">
-                        <canvas id="canvas-v" class="w-full h-full block rounded-xl bg-slate-50/50 border border-slate-100 cursor-crosshair"></canvas>
-                    </div>
-                </div>
-
-                <!-- 連動する物理モデル（ばね-質点-ダンパー） -->
-                <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
-                    <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
-                        <div>
-                            <h3 class="text-sm font-bold text-slate-800">
-                                物理モデル例（ばね・質点・ダンパー系）
-                            </h3>
-                            <p class="text-xs text-slate-500">
-                                再生またはグラフ上をなぞると、各時刻の位置・速度・働く力（復元力・粘性摩擦）が連動します
-                            </p>
-                        </div>
-                        <div class="flex items-center gap-2">
-                            <button id="btn-play" type="button"
-                                class="px-3.5 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold transition-colors flex items-center gap-1.5 shadow-sm">
-                                <svg id="icon-play" class="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 24 24">
-                                    <path d="M8 5v14l11-7z"/>
-                                </svg>
-                                <svg id="icon-pause" class="w-3.5 h-3.5 hidden" fill="currentColor" viewBox="0 0 24 24">
-                                    <path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/>
-                                </svg>
-                                <span id="label-play">再生</span>
-                            </button>
-                            <button id="btn-reset-anim" type="button"
-                                class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition-colors">
-                                最初へ
-                            </button>
-                        </div>
-                    </div>
-
-                    <!-- 図と微分方程式・初期値の一体型コンテナ -->
-                    <div class="rounded-xl bg-slate-50 border border-slate-200 overflow-hidden">
-                        <!-- 図内ヘッダー: 運動方程式（微分方程式例）と初期値 -->
-                        <div class="px-3.5 py-2.5 bg-white/90 border-b border-slate-200 flex flex-col gap-2">
-                            <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5">
-                                <div class="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs sm:text-sm text-slate-800">
-                                    <span class="font-bold text-slate-500 text-xs">運動方程式：</span>
-                                    <span class="math-font text-sm sm:text-base">
-                                        <i class="text-indigo-700 font-bold">m</i><span class="frac text-xs sm:text-sm"><span>d<sup>2</sup><i>x</i></span><span>d<i>t</i><sup>2</sup></span></span>
-                                        =
-                                        <span class="text-amber-700 font-semibold">−<i>kx</i></span>
-                                        +
-                                        <span class="text-emerald-700 font-semibold"><i>f</i></span>
-                                    </span>
-                                    <span class="text-xs text-slate-500 math-font">
-                                        (<span class="text-emerald-700 font-semibold"><i>f</i> = −<i>γv</i></span>)
-                                    </span>
-                                    <span class="text-slate-400">⇒</span>
-                                    <span class="math-font text-sm sm:text-base font-medium bg-slate-100 px-2 py-0.5 rounded-lg">
-                                        <i class="text-indigo-700 font-bold">m</i><span class="frac text-xs sm:text-sm"><span>d<sup>2</sup><i>x</i></span><span>d<i>t</i><sup>2</sup></span></span>
-                                        +
-                                        <i class="text-emerald-700 font-bold">γ</i><span class="frac text-xs sm:text-sm"><span>d<i>x</i></span><span>d<i>t</i></span></span>
-                                        +
-                                        <i class="text-amber-700 font-bold">k</i><i>x</i> = 0
-                                    </span>
-                                </div>
-                            </div>
-                            <!-- 係数対応 & 初期値リアルタイム表示 -->
-                            <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
-                                <div id="model-params-readout" class="flex flex-wrap items-center gap-2 text-slate-600 font-mono">
-                                    <!-- JSで動的に更新 -->
-                                </div>
-                                <div id="model-initial-readout" class="flex flex-wrap items-center gap-2 bg-indigo-50/80 border border-indigo-100 text-indigo-900 px-2.5 py-0.5 rounded-lg font-mono">
-                                    <!-- JSで動的に更新 -->
-                                </div>
-                            </div>
-                        </div>
-
-                        <!-- 物理モデル描画用Canvas -->
-                        <div class="relative w-full h-44 sm:h-48">
-                            <canvas id="canvas-sim" class="w-full h-full block bg-slate-50"></canvas>
-                        </div>
-                    </div>
-                </div>
-
-            </section>
+      <section class="player" aria-label="アニメーション操作">
+        <div class="row">
+          <button type="button" class="primary" id="play" aria-pressed="false">再生</button>
+          <button type="button" id="rewind">最初から</button>
+          <label class="check" for="speed">速さ
+            <select id="speed">
+              <option value="0.25">0.25×</option>
+              <option value="0.5">0.5×</option>
+              <option value="1" selected>1×</option>
+              <option value="2">2×</option>
+              <option value="4">4×</option>
+            </select>
+          </label>
         </div>
-    </main>
-
-    <!-- フッター -->
-    <footer class="mt-6 py-4 border-t border-slate-200 bg-white text-center text-xs text-slate-400">
-        2階線形微分方程式 学習用インタラクティブシミュレーター（数値積分：4次ルンゲ＝クッタ法）
-    </footer>
-
-    <script>
-        /**
-         * 2階線形同次微分方程式 a*x'' + b*x' + c*x = 0 ビジュアライザー
-         * 完全にクライアントサイドで動作し、演習問題への配慮から一般解の数式は一切表示しない。
-         */
-        (() => {
-            // --- アプリケーション状態 ---
-            const state = {
-                a: 1.0,
-                b: 0.8,
-                c: 4.0,
-                x0: 2.0,
-                v0: 0.0,
-                tMax: 10.0,
-                lockY: false,
-                lockedRangeX: 3.0,
-                lockedRangeV: 5.0,
-                // シミュレーション結果データ配列 [{t, x, v}, ...]
-                data: [],
-                // 比較用の保存データ（ゴースト曲線）
-                ghostData: null,
-                // ホバー時の時刻（nullなら非表示）
-                hoverTime: null,
-                // アニメーション状態
-                isPlaying: false,
-                animTime: 0.0,
-                lastTimestamp: null
-            };
-
-            // 数値積分の最大値クランプ（発散系でのオーバーフロー防止）
-            const MAX_ABS_VAL = 1e4;
-
-            // --- DOM要素の取得 ---
-            const els = {
-                eqDisplay: document.getElementById('equation-display'),
-                classCard: document.getElementById('classification-card'),
-                classBadge: document.getElementById('class-badge'),
-                classTitle: document.getElementById('class-title'),
-                classPhysical: document.getElementById('class-physical'),
-                classHint: document.getElementById('class-hint'),
-                discSign: document.getElementById('discriminant-sign'),
-
-                graphTopStatus: document.getElementById('graph-top-status'),
-                pills: {
-                    a: document.getElementById('pill-a'),
-                    b: document.getElementById('pill-b'),
-                    c: document.getElementById('pill-c'),
-                    d: document.getElementById('pill-d')
-                },
-
-                sliderA: document.getElementById('slider-a'),
-                inputA: document.getElementById('input-a'),
-                sliderB: document.getElementById('slider-b'),
-                inputB: document.getElementById('input-b'),
-                sliderC: document.getElementById('slider-c'),
-                inputC: document.getElementById('input-c'),
-
-                sliderX0: document.getElementById('slider-x0'),
-                inputX0: document.getElementById('input-x0'),
-                sliderV0: document.getElementById('slider-v0'),
-                inputV0: document.getElementById('input-v0'),
-
-                btnSetCritical: document.getElementById('btn-set-critical'),
-                presetBtns: document.querySelectorAll('.preset-btn'),
-                tmaxBtns: document.querySelectorAll('.tmax-btn'),
-
-                btnSaveGhost: document.getElementById('btn-save-ghost'),
-                btnClearGhost: document.getElementById('btn-clear-ghost'),
-                ghostLegendX: document.getElementById('ghost-legend-x'),
-                ghostLegendV: document.getElementById('ghost-legend-v'),
-                toggleLockY: document.getElementById('toggle-lock-y'),
-
-                readoutX: document.getElementById('readout-x'),
-                readoutV: document.getElementById('readout-v'),
-                canvasX: document.getElementById('canvas-x'),
-                canvasV: document.getElementById('canvas-v'),
-                canvasSim: document.getElementById('canvas-sim'),
-
-                btnPlay: document.getElementById('btn-play'),
-                iconPlay: document.getElementById('icon-play'),
-                iconPause: document.getElementById('icon-pause'),
-                labelPlay: document.getElementById('label-play'),
-                btnResetAnim: document.getElementById('btn-reset-anim'),
-
-                modelParamsReadout: document.getElementById('model-params-readout'),
-                modelInitialReadout: document.getElementById('model-initial-readout')
-            };
-
-            // グラフ描画エリアの余白設定
-            const PADDING = { top: 20, right: 20, bottom: 32, left: 48 };
-
-            /**
-             * 数値を表示用に整形するヘルパー
-             */
-            function formatNum(val) {
-                if (Math.abs(val) < 1e-9) return '0';
-                return Number(val.toFixed(2)).toString();
-            }
-
-            /**
-             * ヘッダーの方程式表示および物理モデル内の係数・初期値表示を更新
-             */
-            function updateEquationDisplay() {
-                const { a, b, c, x0, v0 } = state;
-
-                const bSign = b < 0 ? '−' : '+';
-                const cSign = c < 0 ? '−' : '+';
-
-                els.eqDisplay.innerHTML = `
-                    <span class="text-indigo-700 font-bold">${formatNum(a)}</span>
-                    <span class="frac text-xs sm:text-sm"><span>d<sup>2</sup><i>x</i></span><span>d<i>t</i><sup>2</sup></span></span>
-                    <span class="mx-1">${bSign}</span>
-                    <span class="text-emerald-700 font-bold">${formatNum(Math.abs(b))}</span>
-                    <span class="frac text-xs sm:text-sm"><span>d<i>x</i></span><span>d<i>t</i></span></span>
-                    <span class="mx-1">${cSign}</span>
-                    <span class="text-amber-700 font-bold">${formatNum(Math.abs(c))}</span><i>x</i>
-                    <span class="ml-1.5">= 0</span>
-                `;
-
-                els.modelParamsReadout.innerHTML = `
-                    <span>係数対応:</span>
-                    <span class="text-indigo-700 font-semibold">m = ${formatNum(a)}</span>
-                    <span class="text-slate-300">|</span>
-                    <span class="text-emerald-700 font-semibold">γ = ${formatNum(b)}</span>
-                    <span class="text-slate-300">|</span>
-                    <span class="text-amber-700 font-semibold">k = ${formatNum(c)}</span>
-                `;
-
-                els.modelInitialReadout.innerHTML = `
-                    <span class="font-semibold">初期値:</span>
-                    <span>x(0) = ${formatNum(x0)}</span>,
-                    <span>v(0) = ${formatNum(v0)}</span>
-                `;
-            }
-
-            /**
-             * 4次ルンゲ＝クッタ法（RK4）で a*x'' + b*x' + c*x = 0 を数値積分
-             * 発散や極端な係数でも安定して計算できるようサブステップ制御を行う
-             */
-            function computeSolution() {
-                const { a, b, c, x0, v0, tMax } = state;
-                const safeA = Math.abs(a) < 1e-6 ? 1e-6 : a;
-                const numPoints = 600;
-                const dtPlot = tMax / numPoints;
-
-                // 剛性（減衰率・固有角振動数）に応じてサブステップ数を決定
-                const maxRate = Math.max(Math.abs(b / safeA), Math.sqrt(Math.abs(c / safeA)), 1);
-                const subSteps = Math.max(1, Math.min(40, Math.ceil(dtPlot / Math.min(0.01, 0.4 / maxRate))));
-                const h = dtPlot / subSteps;
-
-                const accel = (x, v) => -(b * v + c * x) / safeA;
-
-                const result = [];
-                let t = 0;
-                let x = x0;
-                let v = v0;
-                let diverged = false;
-
-                result.push({ t: 0, x, v });
-
-                for (let i = 1; i <= numPoints; i++) {
-                    if (diverged) {
-                        result.push({ t: i * dtPlot, x: null, v: null });
-                        continue;
-                    }
-
-                    for (let s = 0; s < subSteps; s++) {
-                        const k1x = v;
-                        const k1v = accel(x, v);
-
-                        const k2x = v + 0.5 * h * k1v;
-                        const k2v = accel(x + 0.5 * h * k1x, v + 0.5 * h * k1v);
-
-                        const k3x = v + 0.5 * h * k2v;
-                        const k3v = accel(x + 0.5 * h * k2x, v + 0.5 * h * k2v);
-
-                        const k4x = v + h * k3v;
-                        const k4v = accel(x + h * k3x, v + h * k3v);
-
-                        x += (h / 6) * (k1x + 2 * k2x + 2 * k3x + k4x);
-                        v += (h / 6) * (k1v + 2 * k2v + 2 * k3v + k4v);
-
-                        if (!Number.isFinite(x) || !Number.isFinite(v) || Math.abs(x) > MAX_ABS_VAL || Math.abs(v) > MAX_ABS_VAL) {
-                            diverged = true;
-                            break;
-                        }
-                    }
-
-                    t = i * dtPlot;
-                    if (diverged) {
-                        result.push({ t, x: null, v: null });
-                    } else {
-                        result.push({ t, x, v });
-                    }
-                }
-
-                state.data = result;
-            }
-
-            /**
-             * 特性方程式の判別式 D = b^2 - 4ac による自動判定
-             * （演習用配慮：一般解の公式や具体的な固有値 λ は表示しない）
-             */
-            function updateClassification() {
-                const { a, b, c } = state;
-                const D = b * b - 4 * a * c;
-                // 浮動小数点誤差を吸収するためのしきい値
-                const eps = 1e-4 * Math.max(1, b * b, Math.abs(4 * a * c));
-
-                // スタイルリセット用ヘルパー（左カード）
-                const applyTheme = (borderCls, badgeBg, signBg, physTextCls) => {
-                    els.classCard.className = `bg-white rounded-2xl border-2 p-4 shadow-sm transition-colors duration-200 ${borderCls}`;
-                    els.classBadge.className = `shrink-0 w-10 h-10 rounded-xl text-white font-bold text-lg flex items-center justify-center shadow-sm ${badgeBg}`;
-                    els.discSign.className = `text-xs font-bold px-2.5 py-0.5 rounded-full math-font ${signBg}`;
-                    els.classPhysical.className = `text-sm font-medium mt-0.5 ${physTextCls}`;
-                };
-
-                // グラフ上部の (a)〜(d) インジケーターを更新するヘルパー
-                const updateTopPills = (activeKey, statusText, statusColorCls) => {
-                    const activeStyles = {
-                        a: { box: 'border-emerald-400 bg-emerald-50 text-emerald-900 ring-2 ring-emerald-200 shadow-sm', badge: 'bg-emerald-600 text-white' },
-                        b: { box: 'border-indigo-400 bg-indigo-50 text-indigo-900 ring-2 ring-indigo-200 shadow-sm', badge: 'bg-indigo-600 text-white' },
-                        c: { box: 'border-amber-400 bg-amber-50 text-amber-900 ring-2 ring-amber-200 shadow-sm', badge: 'bg-amber-500 text-white' },
-                        d: { box: 'border-sky-400 bg-sky-50 text-sky-900 ring-2 ring-sky-200 shadow-sm', badge: 'bg-sky-500 text-white' }
-                    };
-
-                    Object.keys(els.pills).forEach((key) => {
-                        const pill = els.pills[key];
-                        const badge = pill.querySelector('.pill-badge');
-                        if (key === activeKey) {
-                            pill.className = `flex items-center gap-2 px-2.5 py-2 rounded-xl border transition-all duration-200 ${activeStyles[key].box}`;
-                            badge.className = `pill-badge shrink-0 w-6 h-6 rounded-lg font-bold text-xs flex items-center justify-center ${activeStyles[key].badge}`;
-                        } else {
-                            pill.className = 'flex items-center gap-2 px-2.5 py-2 rounded-xl border border-slate-200 bg-slate-50/70 text-slate-400 opacity-60 transition-all duration-200';
-                            badge.className = 'pill-badge shrink-0 w-6 h-6 rounded-lg bg-slate-200 text-slate-500 font-bold text-xs flex items-center justify-center';
-                        }
-                    });
-
-                    els.graphTopStatus.textContent = statusText;
-                    els.graphTopStatus.className = `text-xs font-bold ${statusColorCls}`;
-                };
-
-                if (Math.abs(D) <= eps) {
-                    // (c) D = 0 : 重解
-                    applyTheme('border-amber-300', 'bg-amber-500', 'bg-amber-100 text-amber-800', 'text-amber-700');
-                    els.classBadge.textContent = '(c)';
-                    els.discSign.textContent = 'D = 0';
-                    els.classTitle.textContent = '重解';
-
-                    let shortPhys = '臨界減衰';
-                    if (Math.abs(b) < 1e-5 && Math.abs(c) < 1e-5) {
-                        shortPhys = '自由運動';
-                        els.classPhysical.textContent = '物理的挙動：自由運動（加速度ゼロ）';
-                        els.classHint.textContent = '復元力も抵抗力も働かないため、初速度のまま等速直線運動（初速度0なら静止）を行います。';
-                    } else if (b > 0) {
-                        shortPhys = '臨界減衰';
-                        els.classPhysical.textContent = '物理的挙動：臨界減衰';
-                        els.classHint.textContent = '振動（オーバーシュート）を起こさずに、最も速く釣り合い位置へ収束する境界状態です。';
-                    } else {
-                        shortPhys = '発散（重解）';
-                        els.classPhysical.textContent = '物理的挙動：発散（負の減衰による重解）';
-                        els.classHint.textContent = '抵抗係数 b が負のため、時間とともに変位が増大（発散）します。';
-                    }
-                    updateTopPills('c', `(c) 重解・${shortPhys}`, 'text-amber-700');
-                } else if (D > eps) {
-                    // (a) D > 0 : 異なる2つの実数解
-                    applyTheme('border-emerald-300', 'bg-emerald-600', 'bg-emerald-100 text-emerald-800', 'text-emerald-700');
-                    els.classBadge.textContent = '(a)';
-                    els.discSign.textContent = 'D > 0';
-                    els.classTitle.textContent = '異なる2つの実数解';
-
-                    let shortPhys = '過減衰';
-                    if (b > 0 && c > 0) {
-                        shortPhys = '過減衰';
-                        els.classPhysical.textContent = '物理的挙動：過減衰';
-                        els.classHint.textContent = '抵抗が非常に強く、振動せずにゆっくりと釣り合い位置へ近づきます。臨界減衰と収束の速さを比べてみましょう。';
-                    } else if (b > 0 && Math.abs(c) < 1e-5) {
-                        shortPhys = '抵抗のみの減速';
-                        els.classPhysical.textContent = '物理的挙動：抵抗のみの減速運動';
-                        els.classHint.textContent = 'ばね（復元力 c）がないため、初速度がある場合は抵抗で減速してある位置で止まります。';
-                    } else {
-                        shortPhys = '非振動的発散';
-                        els.classPhysical.textContent = '物理的挙動：非振動的発散';
-                        els.classHint.textContent = '正の指数関数的な増大成分を含むため、時間とともに発散します。';
-                    }
-                    updateTopPills('a', `(a) 異なる2つの実数解・${shortPhys}`, 'text-emerald-700');
-                } else if (Math.abs(b) < 1e-5) {
-                    // (d) D < 0 かつ b = 0 : 純虚数解（単振動）
-                    applyTheme('border-sky-300', 'bg-sky-500', 'bg-sky-100 text-sky-800', 'text-sky-700');
-                    els.classBadge.textContent = '(d)';
-                    els.discSign.textContent = 'D < 0 (b = 0)';
-                    els.classTitle.textContent = '純虚数解（単振動）';
-                    els.classPhysical.textContent = '物理的挙動：単振動（非減衰振動）';
-                    els.classHint.textContent = '抵抗 b = 0 のためエネルギーが失われず、一定の振幅で永久に振動し続けます。';
-                    updateTopPills('d', '(d) 純虚数解・単振動（非減衰）', 'text-sky-700');
-                } else {
-                    // (b) D < 0 かつ b != 0 : 共役複素数解
-                    applyTheme('border-indigo-300', 'bg-indigo-600', 'bg-indigo-100 text-indigo-800', 'text-indigo-700');
-                    els.classBadge.textContent = '(b)';
-                    els.discSign.textContent = 'D < 0';
-                    els.classTitle.textContent = '共役複素数解';
-
-                    let shortPhys = '減衰振動';
-                    if (b > 0) {
-                        shortPhys = '減衰振動';
-                        els.classPhysical.textContent = '物理的挙動：減衰振動';
-                        els.classHint.textContent = '釣り合い位置を挟んで振動しながら、振幅が徐々に小さくなっていきます。';
-                    } else {
-                        shortPhys = '発散振動';
-                        els.classPhysical.textContent = '物理的挙動：発散振動（負の減衰）';
-                        els.classHint.textContent = 'b < 0 のため外部からエネルギーが供給され続け、振動しながら振幅が増大します。';
-                    }
-                    updateTopPills('b', `(b) 共役複素数解・${shortPhys}`, 'text-indigo-700');
-                }
-            }
-
-            /**
-             * 高解像度（Retina/HiDPI）対応のCanvas初期化ヘルパー
-             */
-            function setupHiDPICanvas(canvas) {
-                const rect = canvas.getBoundingClientRect();
-                const width = Math.max(1, rect.width);
-                const height = Math.max(1, rect.height);
-                const dpr = window.devicePixelRatio || 1;
-                const targetW = Math.round(width * dpr);
-                const targetH = Math.round(height * dpr);
-
-                if (canvas.width !== targetW || canvas.height !== targetH) {
-                    canvas.width = targetW;
-                    canvas.height = targetH;
-                }
-
-                const ctx = canvas.getContext('2d');
-                ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-                return { ctx, width, height };
-            }
-
-            /**
-             * 指定時刻 t における位置 x と速度 v を線形補間で取得
-             */
-            function sampleAtTime(t) {
-                const data = state.data;
-                if (!data || data.length === 0) {
-                    return { t: 0, x: state.x0, v: state.v0 };
-                }
-                const clampedT = Math.max(0, Math.min(state.tMax, t));
-                const ratio = state.tMax > 0 ? clampedT / state.tMax : 0;
-                const idxFloat = ratio * (data.length - 1);
-                const i0 = Math.floor(idxFloat);
-                const i1 = Math.min(data.length - 1, i0 + 1);
-                const frac = idxFloat - i0;
-
-                const p0 = data[i0];
-                const p1 = data[i1];
-                if (p0.x === null || p1.x === null || p0.v === null || p1.v === null) {
-                    return { t: clampedT, x: null, v: null };
-                }
-
-                return {
-                    t: clampedT,
-                    x: p0.x + (p1.x - p0.x) * frac,
-                    v: p0.v + (p1.v - p0.v) * frac
-                };
-            }
-
-            /**
-             * グラフの見やすい縦軸最大値（±yMax）を自動計算
-             */
-            function computeNiceYMax(data, ghostData, key, minDefault) {
-                let maxAbs = 0;
-
-                const scan = (arr) => {
-                    if (!arr) return;
-                    for (let i = 0; i < arr.length; i++) {
-                        const pt = arr[i];
-                        if (pt.t > state.tMax) break;
-                        const val = pt[key];
-                        if (val !== null && Number.isFinite(val)) {
-                            const absVal = Math.abs(val);
-                            if (absVal > maxAbs) maxAbs = absVal;
-                        }
-                    }
-                };
-
-                scan(data);
-                scan(ghostData);
-
-                // 発散系でも初期挙動が潰れないよう上限を制限
-                const initAbs = Math.abs(key === 'x' ? state.x0 : state.v0);
-                const cap = Math.max(50, initAbs * 3);
-                const target = Math.max(minDefault, Math.min(maxAbs * 1.15, cap));
-
-                // キリの良い目盛り値（1, 2, 2.5, 5 × 10^n）に丸める
-                const exp = Math.floor(Math.log10(target));
-                const base = Math.pow(10, exp);
-                const norm = target / base;
-
-                let niceNorm;
-                if (norm <= 1) niceNorm = 1;
-                else if (norm <= 2) niceNorm = 2;
-                else if (norm <= 2.5) niceNorm = 2.5;
-                else if (norm <= 5) niceNorm = 5;
-                else niceNorm = 10;
-
-                return niceNorm * base;
-            }
-
-            /**
-             * x(t) または dx/dt の時系列グラフを描画
-             */
-            function drawGraph(canvas, key, strokeColor, yLabel, yMax) {
-                const { ctx, width, height } = setupHiDPICanvas(canvas);
-                ctx.clearRect(0, 0, width, height);
-
-                const plotX = PADDING.left;
-                const plotY = PADDING.top;
-                const plotW = Math.max(10, width - PADDING.left - PADDING.right);
-                const plotH = Math.max(10, height - PADDING.top - PADDING.bottom);
-
-                const toX = (t) => plotX + (t / state.tMax) * plotW;
-                const toY = (val) => plotY + plotH * 0.5 - (val / yMax) * (plotH * 0.5);
-
-                // 1. グリッド線と目盛りラベル（縦軸）
-                const yTicks = [-yMax, -yMax / 2, 0, yMax / 2, yMax];
-                ctx.font = '11px Inter, sans-serif';
-                ctx.textAlign = 'right';
-                ctx.textBaseline = 'middle';
-
-                yTicks.forEach((val) => {
-                    const y = toY(val);
-                    ctx.beginPath();
-                    ctx.moveTo(plotX, y);
-                    ctx.lineTo(plotX + plotW, y);
-                    ctx.strokeStyle = val === 0 ? '#94a3b8' : '#e2e8f0';
-                    ctx.lineWidth = val === 0 ? 1.4 : 1;
-                    ctx.stroke();
-
-                    ctx.fillStyle = '#64748b';
-                    const labelStr = Math.abs(val) < 1e-9 ? '0' : Number(val.toFixed(2)).toString();
-                    ctx.fillText(labelStr, plotX - 8, y);
-                });
-
-                // 2. グリッド線と目盛りラベル（横軸：時間 t）
-                const xDivisions = 5;
-                ctx.textAlign = 'center';
-                ctx.textBaseline = 'top';
-                for (let i = 0; i <= xDivisions; i++) {
-                    const tVal = (state.tMax / xDivisions) * i;
-                    const x = toX(tVal);
-                    ctx.beginPath();
-                    ctx.moveTo(x, plotY);
-                    ctx.lineTo(x, plotY + plotH);
-                    ctx.strokeStyle = i === 0 ? '#94a3b8' : '#e2e8f0';
-                    ctx.lineWidth = i === 0 ? 1.4 : 1;
-                    ctx.stroke();
-
-                    ctx.fillStyle = '#64748b';
-                    ctx.fillText(Number(tVal.toFixed(1)).toString(), x, plotY + plotH + 6);
-                }
-
-                // 軸タイトル
-                ctx.fillStyle = '#475569';
-                ctx.font = 'italic 600 12px "STIX Two Text", serif';
-                ctx.textAlign = 'left';
-                ctx.textBaseline = 'top';
-                ctx.fillText(yLabel, plotX + 6, plotY + 2);
-
-                ctx.textAlign = 'right';
-                ctx.textBaseline = 'bottom';
-                ctx.fillText('t [s]', plotX + plotW, height - 3);
-
-                // 3. 曲線描画ヘルパー（プロット領域にクリップ）
-                const plotSeries = (series, color, lineWidth, dashed) => {
-                    if (!series || series.length === 0) return;
-                    ctx.save();
-                    ctx.beginPath();
-                    ctx.rect(plotX, plotY, plotW, plotH);
-                    ctx.clip();
-
-                    ctx.beginPath();
-                    ctx.strokeStyle = color;
-                    ctx.lineWidth = lineWidth;
-                    ctx.lineJoin = 'round';
-                    ctx.lineCap = 'round';
-                    if (dashed) ctx.setLineDash([5, 5]);
-
-                    let drawing = false;
-                    for (let i = 0; i < series.length; i++) {
-                        const pt = series[i];
-                        const val = pt[key];
-                        if (val === null || !Number.isFinite(val)) {
-                            drawing = false;
-                            continue;
-                        }
-                        const px = toX(pt.t);
-                        const py = toY(val);
-                        if (!drawing) {
-                            ctx.moveTo(px, py);
-                            drawing = true;
-                        } else {
-                            ctx.lineTo(px, py);
-                        }
-                    }
-                    ctx.stroke();
-                    ctx.setLineDash([]);
-                    ctx.restore();
-                };
-
-                // 比較用ゴースト曲線（破線）
-                if (state.ghostData) {
-                    plotSeries(state.ghostData, '#94a3b8', 2, true);
-                }
-
-                // 現在の解の曲線（実線）
-                plotSeries(state.data, strokeColor, 2.5, false);
-
-                // 発散している場合の注意表示
-                const hasDiverged = state.data.some((pt) => pt[key] === null || Math.abs(pt[key]) > yMax * 1.05);
-                if (hasDiverged) {
-                    ctx.fillStyle = 'rgba(225, 29, 72, 0.85)';
-                    ctx.font = '600 11px Inter, "Noto Sans JP", sans-serif';
-                    ctx.textAlign = 'right';
-                    ctx.textBaseline = 'top';
-                    ctx.fillText('※ 値が大きく表示範囲外へ発散', plotX + plotW - 4, plotY + 4);
-                }
-
-                // 4. ホバーまたはアニメーション再生時のガイド線・マーカー
-                const activeTime = state.hoverTime !== null
-                    ? state.hoverTime
-                    : (state.isPlaying || state.animTime > 0 ? state.animTime : null);
-
-                if (activeTime !== null) {
-                    const cx = toX(activeTime);
-                    ctx.beginPath();
-                    ctx.setLineDash([3, 3]);
-                    ctx.moveTo(cx, plotY);
-                    ctx.lineTo(cx, plotY + plotH);
-                    ctx.strokeStyle = '#64748b';
-                    ctx.lineWidth = 1.2;
-                    ctx.stroke();
-                    ctx.setLineDash([]);
-
-                    const s = sampleAtTime(activeTime);
-                    const val = s[key];
-                    if (val !== null && Number.isFinite(val) && Math.abs(val) <= yMax) {
-                        const cy = toY(val);
-                        ctx.beginPath();
-                        ctx.arc(cx, cy, 5.5, 0, Math.PI * 2);
-                        ctx.fillStyle = '#ffffff';
-                        ctx.fill();
-                        ctx.lineWidth = 2.5;
-                        ctx.strokeStyle = strokeColor;
-                        ctx.stroke();
-                    }
-                }
-            }
-
-            /**
-             * 物理モデル（壁・ばね・ダンパー・質量ブロック・力の矢印とラベル）の描画
-             */
-            function drawSimulation(xRange) {
-                const { ctx, width, height } = setupHiDPICanvas(els.canvasSim);
-                ctx.clearRect(0, 0, width, height);
-
-                const sampleTime = state.hoverTime !== null ? state.hoverTime : state.animTime;
-                const sample = sampleAtTime(sampleTime);
-                const xVal = sample.x === null ? 0 : sample.x;
-                const vVal = sample.v === null ? 0 : sample.v;
-
-                // 働く力：ばね復元力 (-kx = -c*x)、ダンパー粘性摩擦 (f = -γv = -b*v)
-                const fSpring = -state.c * xVal;
-                const fDamper = -state.b * vVal;
-
-                const wallX = 28;
-                const floorY = height - 34;
-                const blockW = 54;
-                const blockH = 52;
-                const blockTopY = floorY - blockH - 2;
-                const centerY = blockTopY + blockH / 2;
-
-                // 釣り合い位置（x = 0）の水平中心
-                const eqX = wallX + (width - wallX - 36) * 0.54;
-                const maxTravel = Math.min(eqX - wallX - blockW * 0.8 - 28, width - eqX - blockW * 0.8 - 24);
-                const safeRange = Math.max(1, xRange);
-                const toBlockX = (val) => eqX + Math.max(-1.15, Math.min(1.15, val / safeRange)) * maxTravel;
-
-                const blockCenterX = toBlockX(xVal);
-                const blockLeftX = blockCenterX - blockW / 2;
-                const blockRightX = blockCenterX + blockW / 2;
-
-                // 1. 地面ライン
-                ctx.beginPath();
-                ctx.moveTo(wallX, floorY);
-                ctx.lineTo(width - 14, floorY);
-                ctx.strokeStyle = '#94a3b8';
-                ctx.lineWidth = 2;
-                ctx.stroke();
-
-                // 2. 左壁とハッチング
-                ctx.beginPath();
-                ctx.moveTo(wallX, 24);
-                ctx.lineTo(wallX, floorY);
-                ctx.strokeStyle = '#475569';
-                ctx.lineWidth = 3;
-                ctx.stroke();
-
-                ctx.strokeStyle = '#cbd5e1';
-                ctx.lineWidth = 1.2;
-                for (let y = 28; y < floorY; y += 8) {
-                    ctx.beginPath();
-                    ctx.moveTo(wallX, y);
-                    ctx.lineTo(wallX - 9, y + 6);
-                    ctx.stroke();
-                }
-
-                // 3. 釣り合い位置 x = 0 の破線
-                ctx.beginPath();
-                ctx.setLineDash([4, 4]);
-                ctx.moveTo(eqX, 26);
-                ctx.lineTo(eqX, floorY);
-                ctx.strokeStyle = '#94a3b8';
-                ctx.lineWidth = 1.2;
-                ctx.stroke();
-                ctx.setLineDash([]);
-
-                ctx.fillStyle = '#64748b';
-                ctx.font = '11px Inter, sans-serif';
-                ctx.textAlign = 'center';
-                ctx.textBaseline = 'top';
-                ctx.fillText('x = 0', eqX, floorY + 6);
-
-                // 4. 初期位置 x(0) のマーカー（床の下に三角マークとラベル）
-                const initX = toBlockX(state.x0);
-                ctx.beginPath();
-                ctx.moveTo(initX, floorY + 2);
-                ctx.lineTo(initX - 4, floorY + 9);
-                ctx.lineTo(initX + 4, floorY + 9);
-                ctx.closePath();
-                ctx.fillStyle = '#4f46e5';
-                ctx.fill();
-
-                ctx.fillStyle = '#4f46e5';
-                ctx.font = '600 10px Inter, sans-serif';
-                ctx.textAlign = 'center';
-                ctx.textBaseline = 'top';
-                // x=0 と重なる場合は少し下にずらす
-                const initLabelY = Math.abs(initX - eqX) < 34 ? floorY + 19 : floorY + 11;
-                ctx.fillText(`x(0)=${Number(state.x0.toFixed(1))}`, initX, initLabelY);
-
-                // 5. ばねの描画（c > 0 のとき表示）
-                const springY = Math.abs(state.b) > 1e-5 ? centerY - 13 : centerY;
-                if (state.c > 0) {
-                    const coils = 9;
-                    const startX = wallX + 2;
-                    const endX = Math.max(startX + 14, blockLeftX);
-                    const segW = (endX - startX) / (coils + 2);
-                    const amp = 7;
-
-                    ctx.beginPath();
-                    ctx.moveTo(startX, springY);
-                    ctx.lineTo(startX + segW, springY);
-                    for (let i = 0; i < coils; i++) {
-                        const sx = startX + segW + (i + 0.5) * segW;
-                        const sy = springY + (i % 2 === 0 ? -amp : amp);
-                        ctx.lineTo(sx, sy);
-                    }
-                    ctx.lineTo(endX - segW, springY);
-                    ctx.lineTo(endX, springY);
-                    ctx.strokeStyle = '#d97706';
-                    ctx.lineWidth = 2;
-                    ctx.lineJoin = 'round';
-                    ctx.stroke();
-
-                    // ばねのラベル（復元力 -kx）
-                    ctx.fillStyle = '#b45309';
-                    ctx.font = '600 11px Inter, "Noto Sans JP", sans-serif';
-                    ctx.textAlign = 'center';
-                    ctx.textBaseline = 'bottom';
-                    ctx.fillText('ばね (−kx)', (startX + endX) * 0.5, springY - 10);
-                }
-
-                // 6. ダンパー（粘性摩擦 f = -γv）の描画（b != 0 のとき表示）
-                const dampY = state.c > 0 ? centerY + 14 : centerY;
-                if (Math.abs(state.b) > 1e-5) {
-                    const cylStart = wallX + (eqX - wallX) * 0.25;
-                    const cylLen = Math.max(26, (eqX - wallX) * 0.34);
-                    const pistonX = Math.max(cylStart + 5, Math.min(cylStart + cylLen - 5, blockLeftX - 24));
-
-                    ctx.strokeStyle = state.b > 0 ? '#059669' : '#e11d48';
-                    ctx.lineWidth = 2;
-
-                    // 壁からシリンダー
-                    ctx.beginPath();
-                    ctx.moveTo(wallX + 2, dampY);
-                    ctx.lineTo(cylStart, dampY);
-                    ctx.stroke();
-
-                    // シリンダー外枠（コの字）
-                    ctx.beginPath();
-                    ctx.moveTo(cylStart + cylLen, dampY - 6);
-                    ctx.lineTo(cylStart, dampY - 6);
-                    ctx.lineTo(cylStart, dampY + 6);
-                    ctx.lineTo(cylStart + cylLen, dampY + 6);
-                    ctx.stroke();
-
-                    // ピストンとロッド
-                    ctx.beginPath();
-                    ctx.moveTo(pistonX, dampY - 4);
-                    ctx.lineTo(pistonX, dampY + 4);
-                    ctx.moveTo(pistonX, dampY);
-                    ctx.lineTo(Math.max(pistonX, blockLeftX), dampY);
-                    ctx.stroke();
-
-                    // ダンパーのラベル（粘性摩擦 f = -γv）
-                    ctx.fillStyle = state.b > 0 ? '#047857' : '#be123c';
-                    ctx.font = '600 11px Inter, "Noto Sans JP", sans-serif';
-                    ctx.textAlign = 'center';
-                    ctx.textBaseline = 'top';
-                    ctx.fillText('ダンパー 摩擦 f = −γv', cylStart + cylLen * 0.5, dampY + 9);
-                }
-
-                // 7. 質量ブロックの描画
-                ctx.fillStyle = '#4f46e5';
-                ctx.beginPath();
-                ctx.roundRect(blockLeftX, blockTopY, blockW, blockH, 8);
-                ctx.fill();
-                ctx.strokeStyle = '#312e81';
-                ctx.lineWidth = 1.5;
-                ctx.stroke();
-
-                // ブロック内ラベル（質量 m）
-                ctx.fillStyle = '#ffffff';
-                ctx.font = 'italic bold 16px "STIX Two Text", serif';
-                ctx.textAlign = 'center';
-                ctx.textBaseline = 'middle';
-                ctx.fillText('m', blockCenterX, centerY - 5);
-                ctx.font = '10px Inter, sans-serif';
-                ctx.fillStyle = '#e0e7ff';
-                ctx.fillText(`(${Number(state.a.toFixed(1))})`, blockCenterX, centerY + 11);
-
-                // 8. 矢印描画用ヘルパー（速度・復元力・粘性摩擦）
-                const drawArrow = (xStart, yPos, length, color, label, labelAbove) => {
-                    if (Math.abs(length) < 8) return;
-                    const xEnd = xStart + length;
-                    const dir = Math.sign(length);
-
-                    ctx.beginPath();
-                    ctx.moveTo(xStart, yPos);
-                    ctx.lineTo(xEnd, yPos);
-                    ctx.strokeStyle = color;
-                    ctx.lineWidth = 2.2;
-                    ctx.stroke();
-
-                    ctx.beginPath();
-                    ctx.moveTo(xEnd, yPos);
-                    ctx.lineTo(xEnd - dir * 7, yPos - 4);
-                    ctx.lineTo(xEnd - dir * 7, yPos + 4);
-                    ctx.closePath();
-                    ctx.fillStyle = color;
-                    ctx.fill();
-
-                    if (label) {
-                        ctx.fillStyle = color;
-                        ctx.font = 'bold 11px Inter, "Noto Sans JP", sans-serif';
-                        ctx.textAlign = dir > 0 ? 'left' : 'right';
-                        ctx.textBaseline = labelAbove ? 'bottom' : 'middle';
-                        const lx = labelAbove ? xStart + length * 0.5 : xEnd + dir * 5;
-                        const ly = labelAbove ? yPos - 5 : yPos;
-                        if (labelAbove) ctx.textAlign = 'center';
-                        ctx.fillText(label, lx, ly);
-                    }
-                };
-
-                // 力の矢印スケーリング用（視覚的に収まる最大長 68px）
-                const maxForceLen = 68;
-                const scaleForce = (fVal) => {
-                    if (Math.abs(fVal) < 0.05) return 0;
-                    return Math.sign(fVal) * Math.min(maxForceLen, 14 + Math.sqrt(Math.abs(fVal)) * 12);
-                };
-
-                if (sample.x !== null && sample.v !== null) {
-                    // 速度ベクトル v（ブロック上側・赤）
-                    if (Math.abs(vVal) > 0.05) {
-                        const vLen = Math.sign(vVal) * Math.min(64, 12 + Math.abs(vVal) * 9);
-                        drawArrow(blockCenterX, blockTopY - 13, vLen, '#e11d48', `v=${vVal.toFixed(1)}`, true);
-                    }
-
-                    // ばねの復元力ベクトル -kx（ブロック右側上部 or 左側上部・オレンジ）
-                    if (state.c > 0 && Math.abs(fSpring) > 0.05) {
-                        const sLen = scaleForce(fSpring);
-                        const startSX = sLen > 0 ? blockRightX + 2 : blockLeftX - 2;
-                        drawArrow(startSX, centerY - 13, sLen, '#d97706', '−kx', false);
-                    }
-
-                    // ダンパーの粘性摩擦ベクトル f = -γv（ブロック右側下部 or 左側下部・緑）
-                    if (Math.abs(state.b) > 1e-5 && Math.abs(fDamper) > 0.05) {
-                        const dLen = scaleForce(fDamper);
-                        const startDX = dLen > 0 ? blockRightX + 2 : blockLeftX - 2;
-                        drawArrow(startDX, centerY + 13, dLen, '#059669', 'f', false);
-                    }
-                }
-
-                // 9. 右上に現在時刻・位置・速度・各力の値を表示
-                ctx.fillStyle = '#475569';
-                ctx.font = '11px Inter, monospace';
-                ctx.textAlign = 'right';
-                ctx.textBaseline = 'top';
-                const statusText = sample.x === null
-                    ? `t = ${sample.t.toFixed(2)}s  (発散)`
-                    : `t = ${sample.t.toFixed(2)}s | x = ${sample.x.toFixed(2)} | v = ${sample.v.toFixed(2)}`;
-                ctx.fillText(statusText, width - 12, 8);
-
-                // 左上に正の向き（+x方向）の座標軸表示
-                ctx.fillStyle = '#64748b';
-                ctx.font = 'italic 600 11px "STIX Two Text", serif';
-                ctx.textAlign = 'left';
-                ctx.textBaseline = 'top';
-                ctx.fillText('+x →', wallX + 8, 8);
-            }
-
-            /**
-             * ホバー・再生時の数値読み取り表示を更新
-             */
-            function updateReadouts() {
-                const activeTime = state.hoverTime !== null ? state.hoverTime : (state.isPlaying || state.animTime > 0 ? state.animTime : null);
-                if (activeTime === null) {
-                    els.readoutX.textContent = 'グラフ上をなぞって確認';
-                    els.readoutV.textContent = 'グラフ上をなぞって確認';
-                    return;
-                }
-                const s = sampleAtTime(activeTime);
-                if (s.x === null) {
-                    els.readoutX.textContent = `t=${s.t.toFixed(2)}s, x=発散`;
-                    els.readoutV.textContent = `t=${s.t.toFixed(2)}s, v=発散`;
-                } else {
-                    els.readoutX.textContent = `t=${s.t.toFixed(2)}s, x=${s.x.toFixed(3)}`;
-                    els.readoutV.textContent = `t=${s.t.toFixed(2)}s, dx/dt=${s.v.toFixed(3)}`;
-                }
-            }
-
-            /**
-             * 画面全体を再描画
-             */
-            function renderAll() {
-                let yMaxX, yMaxV;
-                if (state.lockY) {
-                    yMaxX = state.lockedRangeX;
-                    yMaxV = state.lockedRangeV;
-                } else {
-                    yMaxX = computeNiceYMax(state.data, state.ghostData, 'x', 3.0);
-                    yMaxV = computeNiceYMax(state.data, state.ghostData, 'v', 5.0);
-                    state.lockedRangeX = yMaxX;
-                    state.lockedRangeV = yMaxV;
-                }
-
-                drawGraph(els.canvasX, 'x', '#4f46e5', 'x(t)', yMaxX);
-                drawGraph(els.canvasV, 'v', '#e11d48', 'dx/dt', yMaxV);
-                drawSimulation(yMaxX);
-                updateReadouts();
-            }
-
-            /**
-             * パラメータ変更時のフル更新
-             */
-            function updateAll() {
-                updateEquationDisplay();
-                updateClassification();
-                computeSolution();
-                renderAll();
-            }
-
-            /**
-             * スライダーと数値入力を同期させるバインド関数
-             */
-            function bindControl(slider, input, stateKey, minAllowed) {
-                slider.addEventListener('input', () => {
-                    const val = parseFloat(slider.value);
-                    state[stateKey] = val;
-                    input.value = val;
-                    updateAll();
-                });
-
-                input.addEventListener('input', () => {
-                    let val = parseFloat(input.value);
-                    if (Number.isNaN(val)) return;
-                    if (minAllowed !== undefined && val < minAllowed) {
-                        val = minAllowed;
-                    }
-                    state[stateKey] = val;
-                    // スライダーの範囲内ならスライダーも追従
-                    const sMin = parseFloat(slider.min);
-                    const sMax = parseFloat(slider.max);
-                    slider.value = Math.max(sMin, Math.min(sMax, val));
-                    updateAll();
-                });
-
-                input.addEventListener('blur', () => {
-                    let val = parseFloat(input.value);
-                    if (Number.isNaN(val) || (minAllowed !== undefined && val < minAllowed)) {
-                        val = state[stateKey];
-                    }
-                    input.value = val;
-                });
-            }
-
-            bindControl(els.sliderA, els.inputA, 'a', 0.05);
-            bindControl(els.sliderB, els.inputB, 'b');
-            bindControl(els.sliderC, els.inputC, 'c');
-            bindControl(els.sliderX0, els.inputX0, 'x0');
-            bindControl(els.sliderV0, els.inputV0, 'v0');
-
-            /**
-             * 係数をプログラムからまとめて反映するヘルパー
-             */
-            function setParams(a, b, c) {
-                state.a = a;
-                state.b = b;
-                state.c = c;
-                els.sliderA.value = a;
-                els.inputA.value = Number(a.toFixed(3));
-                els.sliderB.value = Math.max(parseFloat(els.sliderB.min), Math.min(parseFloat(els.sliderB.max), b));
-                els.inputB.value = Number(b.toFixed(3));
-                els.sliderC.value = Math.max(parseFloat(els.sliderC.min), Math.min(parseFloat(els.sliderC.max), c));
-                els.inputC.value = Number(c.toFixed(3));
-                updateAll();
-            }
-
-            // ちょうど重解 (D = 0) に合わせるボタン
-            els.btnSetCritical.addEventListener('click', () => {
-                if (state.c < 0) {
-                    // c < 0 のときは重解を作れないので c = 4.0 に戻してから合わせる
-                    setParams(state.a, 2 * Math.sqrt(state.a * 4.0), 4.0);
-                } else {
-                    const bCrit = 2 * Math.sqrt(state.a * state.c);
-                    setParams(state.a, bCrit, state.c);
-                }
-            });
-
-            // プリセットボタン
-            const presets = {
-                underdamped: { a: 1.0, b: 0.8, c: 4.0 },
-                critical:    { a: 1.0, b: 4.0, c: 4.0 },
-                overdamped:  { a: 1.0, b: 6.0, c: 4.0 },
-                harmonic:    { a: 1.0, b: 0.0, c: 4.0 }
-            };
-
-            els.presetBtns.forEach((btn) => {
-                btn.addEventListener('click', () => {
-                    const p = presets[btn.dataset.preset];
-                    if (p) setParams(p.a, p.b, p.c);
-                });
-            });
-
-            // 横軸時間範囲ボタン
-            els.tmaxBtns.forEach((btn) => {
-                btn.addEventListener('click', () => {
-                    state.tMax = parseFloat(btn.dataset.tmax);
-                    if (state.animTime > state.tMax) state.animTime = 0;
-
-                    els.tmaxBtns.forEach((b) => {
-                        b.className = 'tmax-btn px-2.5 py-1 text-xs font-medium rounded-md text-slate-600 hover:text-slate-900';
-                    });
-                    btn.className = 'tmax-btn px-2.5 py-1 text-xs font-semibold rounded-md bg-white text-indigo-700 shadow-sm';
-                    updateAll();
-                });
-            });
-
-            // 比較用ゴースト曲線の保存・消去
-            els.btnSaveGhost.addEventListener('click', () => {
-                state.ghostData = state.data.map((pt) => ({ ...pt }));
-                els.btnClearGhost.classList.remove('hidden');
-                els.ghostLegendX.classList.remove('hidden');
-                els.ghostLegendX.classList.add('inline-flex');
-                els.ghostLegendV.classList.remove('hidden');
-                els.ghostLegendV.classList.add('inline-flex');
-                renderAll();
-            });
-
-            els.btnClearGhost.addEventListener('click', () => {
-                state.ghostData = null;
-                els.btnClearGhost.classList.add('hidden');
-                els.ghostLegendX.classList.add('hidden');
-                els.ghostLegendX.classList.remove('inline-flex');
-                els.ghostLegendV.classList.add('hidden');
-                els.ghostLegendV.classList.remove('inline-flex');
-                renderAll();
-            });
-
-            // 縦軸スケール固定トグル
-            els.toggleLockY.addEventListener('change', () => {
-                state.lockY = els.toggleLockY.checked;
-                renderAll();
-            });
-
-            // グラフ上のマウス・タッチ操作（両グラフ連動クロスヘア）
-            function attachHoverEvents(canvas) {
-                const handlePointer = (clientX) => {
-                    const rect = canvas.getBoundingClientRect();
-                    const relX = clientX - rect.left;
-                    const plotW = rect.width - PADDING.left - PADDING.right;
-                    const ratio = (relX - PADDING.left) / plotW;
-                    if (ratio >= 0 && ratio <= 1) {
-                        state.hoverTime = ratio * state.tMax;
-                    } else {
-                        state.hoverTime = null;
-                    }
-                    renderAll();
-                };
-
-                canvas.addEventListener('mousemove', (e) => handlePointer(e.clientX));
-                canvas.addEventListener('mouseleave', () => {
-                    state.hoverTime = null;
-                    renderAll();
-                });
-                canvas.addEventListener('touchstart', (e) => {
-                    if (e.touches.length > 0) handlePointer(e.touches[0].clientX);
-                }, { passive: true });
-                canvas.addEventListener('touchmove', (e) => {
-                    if (e.touches.length > 0) handlePointer(e.touches[0].clientX);
-                }, { passive: true });
-                canvas.addEventListener('touchend', () => {
-                    state.hoverTime = null;
-                    renderAll();
-                });
-            }
-
-            attachHoverEvents(els.canvasX);
-            attachHoverEvents(els.canvasV);
-
-            // アニメーション制御
-            function updatePlayButtonUI() {
-                if (state.isPlaying) {
-                    els.iconPlay.classList.add('hidden');
-                    els.iconPause.classList.remove('hidden');
-                    els.labelPlay.textContent = '一時停止';
-                } else {
-                    els.iconPlay.classList.remove('hidden');
-                    els.iconPause.classList.add('hidden');
-                    els.labelPlay.textContent = '再生';
-                }
-            }
-
-            function animLoop(timestamp) {
-                if (!state.isPlaying) return;
-                if (state.lastTimestamp === null) {
-                    state.lastTimestamp = timestamp;
-                }
-                const dtReal = (timestamp - state.lastTimestamp) / 1000;
-                state.lastTimestamp = timestamp;
-
-                state.animTime += dtReal;
-                if (state.animTime >= state.tMax) {
-                    state.animTime = 0; // ループ再生
-                }
-
-                renderAll();
-                requestAnimationFrame(animLoop);
-            }
-
-            els.btnPlay.addEventListener('click', () => {
-                state.isPlaying = !state.isPlaying;
-                state.lastTimestamp = null;
-                updatePlayButtonUI();
-                if (state.isPlaying) {
-                    requestAnimationFrame(animLoop);
-                }
-            });
-
-            els.btnResetAnim.addEventListener('click', () => {
-                state.isPlaying = false;
-                state.animTime = 0;
-                state.lastTimestamp = null;
-                updatePlayButtonUI();
-                renderAll();
-            });
-
-            // ウィンドウリサイズ対応
-            let resizeTimer = null;
-            window.addEventListener('resize', () => {
-                clearTimeout(resizeTimer);
-                resizeTimer = setTimeout(renderAll, 60);
-            });
-
-            // 初期化実行
-            window.addEventListener('load', () => {
-                updateAll();
-            });
-            // load済みの場合へのフォールバック
-            if (document.readyState === 'complete') {
-                updateAll();
-            }
-        })();
-    </script>
+        <div class="row">
+          <input type="range" id="tpos" min="0" max="1000" step="1" value="0" aria-label="時刻 t">
+        </div>
+        <div class="readout" aria-live="off">
+          <span id="r-t"></span><span class="rx" id="r-x"></span><span class="rv" id="r-v"></span>
+        </div>
+      </section>
+
+      <section class="plot">
+        <div class="plot-head">
+          <h3>ばねの動きと x – t グラフ</h3>
+          <div class="legend"><span style="--sw:var(--x)">現在</span><span class="g" id="lg-x" hidden>比較</span></div>
+        </div>
+        <div class="cv"><canvas id="cx" aria-label="ばねにつながれた物体のアニメーションと x-t グラフ"></canvas></div>
+        <p class="note">左のおもりの高さが変位 x です（上向きが正）。点線のつり合いの位置が x = 0。オレンジの矢印は速度 dx/dt の向きと大きさを表します。</p>
+      </section>
+
+      <section class="plot">
+        <div class="plot-head">
+          <h3>dx/dt – t グラフ</h3>
+          <div class="legend"><span style="--sw:var(--v)">現在</span><span class="g" id="lg-v" hidden>比較</span></div>
+        </div>
+        <div class="cv short"><canvas id="cvv" aria-label="dx/dt-t グラフ"></canvas></div>
+      </section>
+      <section class="plot" id="en-sec">
+        <div class="plot-head">
+          <h3>エネルギー – t グラフ</h3>
+          <button type="button" id="btn-en" aria-expanded="false" aria-controls="en-body">エネルギーを表示する</button>
+        </div>
+        <div id="en-body" hidden>
+          <div class="legend" style="flex-wrap:wrap;margin:4px 0">
+            <span style="--sw:var(--v)">運動エネルギー K = ½a(dx/dt)²</span>
+            <span style="--sw:var(--x)">位置エネルギー U = ½cx²</span>
+            <span class="sw-e">力学的エネルギー E = K + U</span>
+            <span class="sw-h">熱になった分</span>
+            <span class="g" id="lg-e" hidden>比較の E</span>
+          </div>
+          <div class="cv short"><canvas id="ce" aria-label="エネルギー-t グラフ"></canvas></div>
+          <div class="en-read"><span class="k" id="r-k"></span><span class="u" id="r-u"></span><span id="r-e"></span><span class="h" id="r-h"></span></div>
+          <p class="note">左の棒は t = 0 の力学的エネルギーの内訳です。下から位置エネルギー、運動エネルギー、熱になった分の順に積んでいます。</p>
+        </div>
+        <p class="note" id="en-hint">エネルギーがどう変わるか予想してから表示しよう。</p>
+      </section>
+      <p class="note" id="ghost-note"></p>
+
+      <section class="panel" aria-label="解析解">
+        <div class="btns" style="justify-content:space-between">
+          <h2>解析解</h2>
+          <button type="button" id="btn-ana" aria-expanded="false" aria-controls="ana">解析解を表示する</button>
+        </div>
+        <div class="math" id="ana" hidden></div>
+        <p class="note" id="ana-hint">自分で解いてから、答え合わせに使いましょう。</p>
+      </section>
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+  const DEF = {a:1, b:0.5, c:4, x0:1, v0:0, T:20};
+  const state = Object.assign({}, DEF);
+  const P = {
+    a:  {min:0.1, max:5,  step:0.01, label:"a",     grp:"coef"},
+    b:  {min:0,   max:10, step:0.01, label:"b",     grp:"coef"},
+    c:  {min:0,   max:20, step:0.01, label:"c",     grp:"coef"},
+    x0: {min:-2,  max:2,  step:0.01, label:"x(0)",  grp:"init"},
+    v0: {min:-5,  max:5,  step:0.01, label:"x′(0)", grp:"init"},
+    T:  {min:2,   max:40, step:0.5,  label:"t 範囲", grp:"disp"}
+  };
+  const errs = {};
+  let ghost = null, lock = false, lockedR = null;
+  let tNow = 0, playing = false, speed = 1, lastTs = null;
+  let cache = null, showAna = false, showEn = false;
+
+  const $ = id => document.getElementById(id);
+
+  // ---------- 操作UI ----------
+  for (const k in P) {
+    const p = P[k];
+    const row = document.createElement("div");
+    row.className = "ctrl";
+    row.innerHTML =
+      `<label for="rng-${k}">${p.label}</label>` +
+      `<input type="range" id="rng-${k}" min="${p.min}" max="${p.max}" step="${p.step}" aria-label="${p.label}">` +
+      `<input type="number" id="num-${k}" step="any" inputmode="decimal" aria-label="${p.label} の値">`;
+    $(p.grp).appendChild(row);
+    const rng = row.querySelector("input[type=range]");
+    const num = row.querySelector("input[type=number]");
+    rng.addEventListener("input", () => {
+      state[k] = parseFloat(rng.value);
+      num.value = fmtIn(state[k]);
+      num.classList.remove("bad"); delete errs[k];
+      update();
+    });
+    num.addEventListener("input", () => {
+      const v = parseFloat(num.value);
+      let msg = null;
+      if (!isFinite(v)) msg = `${p.label} に数値を入れてください。`;
+      else if (k === "a" && v <= 0) msg = "a は正の値にしてください（a = 0 だと2階の方程式になりません）。";
+      else if (k === "T" && v <= 0) msg = "t 範囲は正の値にしてください。";
+      if (msg) { num.classList.add("bad"); errs[k] = msg; showErr(); return; }
+      num.classList.remove("bad"); delete errs[k];
+      state[k] = v;
+      rng.value = Math.min(p.max, Math.max(p.min, v));
+      update();
+    });
+  }
+  function syncInputs(){
+    for (const k in P) {
+      $("rng-"+k).value = Math.min(P[k].max, Math.max(P[k].min, state[k]));
+      $("num-"+k).value = fmtIn(state[k]);
+      $("num-"+k).classList.remove("bad");
+    }
+  }
+  function fmtIn(v){ return String(+v.toFixed(6)); }
+  function showErr(){ $("err").textContent = Object.values(errs).join(" "); }
+
+  // ---------- 判定と解 ----------
+  function classify(a,b,c){
+    let D = b*b - 4*a*c;
+    const tol = 1e-9 * Math.max(b*b, Math.abs(4*a*c));
+    if (Math.abs(D) <= tol) D = 0;
+    return {D, kind: D > 0 ? "real" : D < 0 ? "complex" : "double"};
+  }
+  function consts(a,b,c,x0,v0){
+    const {D, kind} = classify(a,b,c);
+    const al = -b/(2*a);
+    if (kind === "real") {
+      const s = Math.sqrt(D)/(2*a), l1 = al + s, l2 = al - s;
+      return {kind, D, l1, l2, C1:(v0 - l2*x0)/(l1 - l2), C2:(l1*x0 - v0)/(l1 - l2)};
+    }
+    if (kind === "complex") {
+      const q = Math.sqrt(-D)/(2*a);
+      return {kind, D, p:al, q, A:x0, B:(v0 - al*x0)/q};
+    }
+    return {kind, D, l:al, C1:x0, C2:v0 - al*x0};
+  }
+  function solver(a,b,c,x0,v0){
+    const k = consts(a,b,c,x0,v0);
+    if (k.kind === "real") {
+      const {l1,l2,C1,C2} = k;
+      return t => { const e1 = Math.exp(l1*t), e2 = Math.exp(l2*t);
+        return [C1*e1 + C2*e2, C1*l1*e1 + C2*l2*e2]; };
+    }
+    if (k.kind === "complex") {
+      const {p,q,A,B} = k;
+      return t => { const e = Math.exp(p*t), co = Math.cos(q*t), si = Math.sin(q*t);
+        return [e*(A*co + B*si), e*((p*A + q*B)*co + (p*B - q*A)*si)]; };
+    }
+    const {l,C1,C2} = k;
+    return t => { const e = Math.exp(l*t);
+      return [(C1 + C2*t)*e, e*(C2 + l*(C1 + C2*t))]; };
+  }
+  function behaviour(a,b,c,kind){
+    if (kind === "complex") {
+      if (b > 0) return ["減衰振動", "振動しながら振幅が小さくなっていく"];
+      if (b === 0) return ["単振動", "減衰せず、同じ振幅で振動し続ける"];
+      return ["振幅が増大する振動", "b < 0 のため、振動しながら振幅が大きくなる"];
+    }
+    if (kind === "real") {
+      if (b < 0 || c < 0) return ["振動しない（増大する成分あり）", "時間とともに大きくなる項を含む"];
+      if (c === 0) return ["振動しない", "ある一定値に近づいていく"];
+      return ["過減衰", "振動せずに 0 へ近づいていく"];
+    }
+    if (b > 0) return ["臨界減衰", "振動せずに 0 へ近づく（振動するかしないかの境目）"];
+    if (b < 0) return ["振動しない（増大する）", "b < 0 のため時間とともに大きくなる"];
+    return ["直線的に変化", "b = c = 0 のため x は t の1次関数になる"];
+  }
+
+  // ---------- 文字表示 ----------
+  function fmt(v, d=2){ const s = (+v.toFixed(d)); return (Object.is(s,-0) ? 0 : s).toString(); }
+  function term(v, sym, first){
+    const body = `<span class="coef">${fmt(Math.abs(v))}</span>${sym}`;
+    if (first) return (v < 0 ? "−" : "") + body;
+    return ` ${v < 0 ? "−" : "+"} ${body}`;
+  }
+  // 解析解用（3桁）
+  const EPS = 5e-4;
+  function n3(v){ if (Math.abs(v) < EPS) return "0"; return v.toFixed(3).replace("-","−"); }
+  function abs3(v){ return Math.abs(v).toFixed(3); }
+  const I = s => `<i>${s}</i>`;
+  const ex = lam => Math.abs(lam) < EPS ? "" : `${I("e")}<sup>${n3(lam)}${I("t")}</sup>`;
+  function joinTerms(list){ // list: [coef, bodyString]
+    let out = "";
+    list.filter(([c]) => Math.abs(c) >= EPS).forEach(([c, body], i) => {
+      const sgn = c < 0 ? "−" : "+";
+      out += i === 0 ? (c < 0 ? "−" : "") + abs3(c) + body : ` ${sgn} ${abs3(c)}${body}`;
+    });
+    return out || "0";
+  }
+  function charEq(a,b,c){
+    return `${fmt(a,3)}${I("λ")}<sup>2</sup> ${b<0?"−":"+"} ${fmt(Math.abs(b),3)}${I("λ")} ${c<0?"−":"+"} ${fmt(Math.abs(c),3)} = 0`;
+  }
+  function analyticHTML(){
+    const {a,b,c,x0,v0} = state;
+    const k = consts(a,b,c,x0,v0);
+    const x0s = I("x")+"(0)", v0s = I("x")+"′(0)";
+    let h = `<span class="lbl">特性方程式</span><div>${charEq(a,b,c)}</div>`;
+    if (k.kind === "real") {
+      h += `<span class="lbl">特性方程式の解（2つの実数解）</span>
+        <div>${I("λ")}<sub>1</sub> = ${n3(k.l1)}, &nbsp; ${I("λ")}<sub>2</sub> = ${n3(k.l2)}</div>
+        <span class="lbl">一般解</span>
+        <div>${I("x")} = ${I("C")}<sub>1</sub>${I("e")}<sup>${I("λ")}<sub>1</sub>${I("t")}</sup> + ${I("C")}<sub>2</sub>${I("e")}<sup>${I("λ")}<sub>2</sub>${I("t")}</sup></div>
+        <span class="lbl">初期条件 ${x0s} = ${n3(x0)}, ${v0s} = ${n3(v0)} より</span>
+        <div>${I("C")}<sub>1</sub> = (${v0s} − ${I("λ")}<sub>2</sub>${x0s}) / (${I("λ")}<sub>1</sub> − ${I("λ")}<sub>2</sub>) = ${n3(k.C1)}</div>
+        <div>${I("C")}<sub>2</sub> = (${I("λ")}<sub>1</sub>${x0s} − ${v0s}) / (${I("λ")}<sub>1</sub> − ${I("λ")}<sub>2</sub>) = ${n3(k.C2)}</div>
+        <span class="lbl">解</span>
+        <div class="final">${I("x")}(${I("t")}) = ${joinTerms([[k.C1, ex(k.l1)], [k.C2, ex(k.l2)]])}</div>`;
+    } else if (k.kind === "complex") {
+      const inner = joinTerms([[k.A, ` cos ${n3(k.q)}${I("t")}`], [k.B, ` sin ${n3(k.q)}${I("t")}`]]);
+      const e = ex(k.p);
+      h += `<span class="lbl">特性方程式の解（共役複素数）</span>
+        <div>${I("λ")} = ${I("p")} ± ${I("iq")}, &nbsp; ${I("p")} = ${n3(k.p)}, &nbsp; ${I("q")} = ${n3(k.q)}</div>
+        <span class="lbl">一般解</span>
+        <div>${I("x")} = ${I("e")}<sup>${I("pt")}</sup>(${I("A")} cos ${I("qt")} + ${I("B")} sin ${I("qt")})</div>
+        <span class="lbl">初期条件 ${x0s} = ${n3(x0)}, ${v0s} = ${n3(v0)} より</span>
+        <div>${I("A")} = ${x0s} = ${n3(k.A)}</div>
+        <div>${I("B")} = (${v0s} − ${I("p")}${x0s}) / ${I("q")} = ${n3(k.B)}</div>
+        <span class="lbl">解</span>
+        <div class="final">${I("x")}(${I("t")}) = ${e ? e + "(" + inner + ")" : inner}</div>`;
+    } else {
+      const inner = joinTerms([[k.C1, ""], [k.C2, " " + I("t")]]);
+      const e = ex(k.l);
+      h += `<span class="lbl">特性方程式の解（重解）</span>
+        <div>${I("λ")} = −${I("b")}/(2${I("a")}) = ${n3(k.l)}</div>
+        <span class="lbl">一般解</span>
+        <div>${I("x")} = (${I("C")}<sub>1</sub> + ${I("C")}<sub>2</sub>${I("t")})${I("e")}<sup>${I("λt")}</sup></div>
+        <span class="lbl">初期条件 ${x0s} = ${n3(x0)}, ${v0s} = ${n3(v0)} より</span>
+        <div>${I("C")}<sub>1</sub> = ${x0s} = ${n3(k.C1)}</div>
+        <div>${I("C")}<sub>2</sub> = ${v0s} − ${I("λ")}${x0s} = ${n3(k.C2)}</div>
+        <span class="lbl">解</span>
+        <div class="final">${I("x")}(${I("t")}) = ${e ? "(" + inner + ")" + e : inner}</div>`;
+    }
+    h += `<span class="lbl">係数は小数第3位で丸めて表示しています。</span>`;
+    return h;
+  }
+
+  function update(){
+    if (state.c > 0) delete errs.dbl;
+    showErr();
+    const {a,b,c,x0,v0,T} = state;
+    $("eq").innerHTML = term(a," x″",true) + term(b," x′",false) + term(c," x",false) + " = 0";
+    const {D, kind} = classify(a,b,c);
+    const sign = D > 0 ? "&gt; 0" : D < 0 ? "&lt; 0" : "= 0";
+    $("disc").innerHTML = `D = b² − 4ac = ${fmt(b)}² − 4·${fmt(a)}·${fmt(c)} ${D === 0 ? "= 0" : "= " + fmt(D,3) + " " + sign}`;
+    for (const k of ["real","complex","double"]) $("chip-"+k).classList.toggle("on", k === kind);
+    const [h, s] = behaviour(a,b,c,kind);
+    $("behav").innerHTML = `${h}<small>${s}</small>`;
+    if (showAna) $("ana").innerHTML = analyticHTML();
+    if (tNow > T) tNow = T;
+    compute();
+    render();
+  }
+
+  // ---------- 計算キャッシュ ----------
+  function sample(f, T, N){
+    const t = new Float64Array(N+1), x = new Float64Array(N+1), v = new Float64Array(N+1);
+    for (let i=0;i<=N;i++){ t[i] = T*i/N; const r = f(t[i]); x[i] = r[0]; v[i] = r[1]; }
+    return {t,x,v};
+  }
+  function range(arrs){
+    let lo = Infinity, hi = -Infinity;
+    for (const a of arrs) for (const y of a) if (isFinite(y)) { if (y<lo) lo=y; if (y>hi) hi=y; }
+    if (!isFinite(lo)) { lo = -1; hi = 1; }
+    lo = Math.min(lo,0); hi = Math.max(hi,0);
+    if (hi - lo < 1e-9) { lo -= 1; hi += 1; }
+    const pad = (hi-lo)*0.1;
+    return [lo-pad, hi+pad];
+  }
+  function compute(){
+    const {a,b,c,x0,v0,T} = state;
+    const N = 900;
+    const f = solver(a,b,c,x0,v0);
+    const cur = sample(f, T, N);
+    const gh = ghost ? sample(solver(ghost.a,ghost.b,ghost.c,ghost.x0,ghost.v0), T, N) : null;
+    let rx, rv;
+    if (lock && lockedR) { rx = lockedR.x; rv = lockedR.v; }
+    else {
+      rx = range(gh ? [cur.x, gh.x] : [cur.x]);
+      rv = range(gh ? [cur.v, gh.v] : [cur.v]);
+      lockedR = {x:rx, v:rv};
+    }
+    let vmax = 0; for (const y of cur.v) if (isFinite(y)) vmax = Math.max(vmax, Math.abs(y));
+    const en = (d, A, Cc) => { const n = d.x.length, K = new Float64Array(n), U = new Float64Array(n), E = new Float64Array(n);
+      for (let i=0;i<n;i++){ K[i] = 0.5*A*d.v[i]*d.v[i]; U[i] = 0.5*Cc*d.x[i]*d.x[i]; E[i] = K[i] + U[i]; } return {K,U,E}; };
+    const ec = en(cur, a, c), eg = gh ? en(gh, ghost.a, ghost.c) : null;
+    let re;
+    if (lock && lockedR && lockedR.e) re = lockedR.e;
+    else { re = range(eg ? [ec.K, ec.U, ec.E, eg.E] : [ec.K, ec.U, ec.E]); lockedR.e = re; }
+    const E0 = 0.5*a*v0*v0 + 0.5*c*x0*x0;
+    cache = {f, cur, gh, rx, rv, T, vmax, ec, eg, re, E0};
+  }
+
+  // ---------- 描画 ----------
+  function niceStep(span, n){
+    const raw = span/n, p = Math.pow(10, Math.floor(Math.log10(raw))), m = raw/p;
+    return (m<1.5?1:m<3?2:m<7?5:10)*p;
+  }
+  function tickLabel(v, step){
+    if (Math.abs(v) < step*1e-6) return "0";
+    const av = Math.abs(v);
+    if (av >= 1e4 || av < 1e-3) return v.toExponential(1).replace("e+","e");
+    const dec = Math.max(0, -Math.floor(Math.log10(step)));
+    return v.toFixed(Math.min(dec,4));
+  }
+  function css(n){ return getComputedStyle(document.documentElement).getPropertyValue(n).trim(); }
+  function zoneW(W){ return W < 480 ? 86 : 118; }
+
+  function setup(cv){
+    const dpr = window.devicePixelRatio || 1;
+    const W = cv.clientWidth, H = cv.clientHeight;
+    if (!W || !H) return null;
+    if (cv.width !== Math.round(W*dpr) || cv.height !== Math.round(H*dpr)) {
+      cv.width = Math.round(W*dpr); cv.height = Math.round(H*dpr);
+    }
+    const g = cv.getContext("2d");
+    g.setTransform(dpr,0,0,dpr,0,0);
+    g.clearRect(0,0,W,H);
+    return {g, W, H};
+  }
+
+  function plotFrame(g, W, H, yr, T, ylab, Tp){
+    const SW = zoneW(W);
+    const L = SW + 52, R = 14, B = 30;
+    const pw = W-L-R, ph = H-Tp-B;
+    const X = tt => L + tt/T*pw;
+    const Y = y => Tp + (yr[1]-y)/(yr[1]-yr[0])*ph;
+    const ink = css("--ink"), muted = css("--muted"), line = css("--line");
+    g.font = `12px ${css("--font-mono")}`;
+    g.strokeStyle = line; g.lineWidth = 1; g.fillStyle = muted;
+    const ys_ = niceStep(yr[1]-yr[0], 5);
+    g.textAlign = "right"; g.textBaseline = "middle";
+    for (let y = Math.ceil(yr[0]/ys_)*ys_; y <= yr[1]+1e-12; y += ys_) {
+      const py = Math.round(Y(y))+.5;
+      g.beginPath(); g.moveTo(L,py); g.lineTo(W-R,py); g.stroke();
+      g.fillText(tickLabel(y,ys_), L-6, py);
+    }
+    const xs_ = niceStep(T, Math.max(3, Math.floor(pw/70)));
+    g.textAlign = "center"; g.textBaseline = "top";
+    for (let x = 0; x <= T+1e-9; x += xs_) {
+      const px = Math.round(X(x))+.5;
+      g.beginPath(); g.moveTo(px,Tp); g.lineTo(px,Tp+ph); g.stroke();
+      g.fillText(tickLabel(x,xs_), px, Tp+ph+6);
+    }
+    g.fillStyle = ink; g.font = `600 13px ${css("--font-mono")}`;
+    g.textAlign = "right"; g.textBaseline = "bottom";
+    g.fillText("t", W-R, Tp+ph-4);
+    g.textAlign = "left"; g.textBaseline = "top";
+    g.fillText(ylab, L+6, 4);
+    return {SW, L, R, pw, ph, X, Y, Tp};
+  }
+
+  function curve(g, fr, t, arr, yr, col, w, dash){
+    g.save();
+    g.beginPath(); g.rect(fr.L, fr.Tp, fr.pw, fr.ph); g.clip();
+    g.strokeStyle = col; g.lineWidth = w; g.setLineDash(dash || []); g.lineJoin = "round";
+    g.beginPath();
+    let pen = false;
+    const lim = (Math.abs(yr[0])+Math.abs(yr[1]))*50;
+    for (let i=0;i<arr.length;i++){
+      const y = arr[i];
+      if (!isFinite(y) || Math.abs(y) > lim) { pen = false; continue; }
+      const px = fr.X(t[i]), py = fr.Y(y);
+      if (pen) g.lineTo(px,py); else { g.moveTo(px,py); pen = true; }
+    }
+    g.stroke();
+    g.restore();
+  }
+
+  function zeroLine(g, fr, x0, x1, label){
+    const py = Math.round(fr.Y(0))+.5;
+    g.save();
+    g.strokeStyle = css("--muted"); g.lineWidth = 1.2; g.setLineDash([4,4]);
+    g.beginPath(); g.moveTo(x0,py); g.lineTo(x1,py); g.stroke();
+    g.restore();
+    if (label) {
+      g.fillStyle = css("--muted"); g.font = `11px ${css("--font-body")}`;
+      g.textAlign = "right"; g.textBaseline = "bottom";
+      g.fillText(label, x1 - 4, py-3);
+    }
+  }
+
+  function cursor(g, fr, tt, y, col){
+    const px = fr.X(tt);
+    g.save();
+    g.strokeStyle = css("--ink"); g.globalAlpha = .35; g.lineWidth = 1;
+    g.beginPath(); g.moveTo(px, fr.Tp); g.lineTo(px, fr.Tp+fr.ph); g.stroke();
+    g.restore();
+    if (!isFinite(y)) return;
+    const py = Math.max(fr.Tp, Math.min(fr.Tp+fr.ph, fr.Y(y)));
+    g.fillStyle = col; g.strokeStyle = css("--panel"); g.lineWidth = 2;
+    g.beginPath(); g.arc(px, py, 6, 0, Math.PI*2); g.fill(); g.stroke();
+  }
+
+  function arrow(g, x, y0, y1, col){
+    if (Math.abs(y1-y0) < 3) return;
+    const dir = Math.sign(y1-y0);
+    g.strokeStyle = col; g.fillStyle = col; g.lineWidth = 3;
+    g.beginPath(); g.moveTo(x, y0); g.lineTo(x, y1 - dir*6); g.stroke();
+    g.beginPath(); g.moveTo(x, y1); g.lineTo(x-6, y1 - dir*9); g.lineTo(x+6, y1 - dir*9); g.closePath(); g.fill();
+  }
+
+  function drawSpring(g, fr, xNow, vNow){
+    const SW = fr.SW, cx = SW/2 - 6;
+    const ceil = 6;
+    const bw = Math.min(54, SW*0.52), bh = 26;
+    let cy = fr.Y(isFinite(xNow) ? xNow : 0);
+    cy = Math.max(ceil + bh/2 + 10, Math.min(fr.Tp + fr.ph + 20, cy));
+    const top = cy - bh/2;
+    const ink = css("--ink"), muted = css("--muted");
+    // 天井
+    g.strokeStyle = ink; g.lineWidth = 2;
+    g.beginPath(); g.moveTo(cx - bw/2 - 8, ceil); g.lineTo(cx + bw/2 + 8, ceil); g.stroke();
+    g.lineWidth = 1; g.strokeStyle = muted;
+    for (let x = cx - bw/2 - 6; x < cx + bw/2 + 8; x += 7) { g.beginPath(); g.moveTo(x, ceil); g.lineTo(x-5, ceil-5); g.stroke(); }
+    const hasDamp = Math.abs(state.b) > 1e-12;
+    const sx = hasDamp ? cx - bw*0.22 : cx;
+    // ばね
+    const y0 = ceil, y1 = top, lead = 6, nZ = 12, amp = 7;
+    g.strokeStyle = ink; g.lineWidth = 1.6; g.lineJoin = "round";
+    g.beginPath(); g.moveTo(sx, y0); g.lineTo(sx, y0+lead);
+    const span = Math.max(4, (y1 - lead) - (y0 + lead));
+    for (let i=1;i<=nZ;i++){
+      const yy = y0 + lead + span*(i-0.5)/nZ;
+      g.lineTo(sx + (i%2 ? amp : -amp), yy);
+    }
+    g.lineTo(sx, y1 - lead); g.lineTo(sx, y1); g.stroke();
+    // ダッシュポット（減衰）
+    if (hasDamp) {
+      const dx = cx + bw*0.22;
+      // シリンダーはおもりと一緒に動き、ピストンは天井から吊るす
+      const restTop = fr.Y(0) - bh/2;
+      const G = Math.max(30, restTop - ceil);
+      const cylLen = Math.max(14, Math.min(0.55*G, top - ceil - 6));
+      const cylTop = top - cylLen;
+      let piston = ceil + 0.5*G;
+      piston = Math.max(cylTop + 3, Math.min(top - 3, piston));
+      g.strokeStyle = ink; g.lineWidth = 1.6;
+      g.beginPath(); g.moveTo(dx-8, cylTop); g.lineTo(dx-8, top); g.moveTo(dx+8, cylTop); g.lineTo(dx+8, top); g.stroke();
+      g.lineWidth = 2.4;
+      g.beginPath(); g.moveTo(dx-6, piston); g.lineTo(dx+6, piston); g.stroke();
+      g.lineWidth = 1.6;
+      g.beginPath(); g.moveTo(dx, ceil); g.lineTo(dx, piston); g.stroke();
+    }
+    // おもり
+    g.fillStyle = css("--mass");
+    g.beginPath();
+    if (g.roundRect) g.roundRect(cx - bw/2, top, bw, bh, 4); else g.rect(cx - bw/2, top, bw, bh);
+    g.fill();
+    g.fillStyle = css("--panel"); g.font = `600 12px ${css("--font-mono")}`;
+    g.textAlign = "center"; g.textBaseline = "middle";
+    g.fillText("m", cx, cy+1);
+    // 速度の矢印
+    if (cache.vmax > 0 && isFinite(vNow)) {
+      const len = 34 * vNow / cache.vmax;
+      arrow(g, cx + bw/2 + 10, cy, cy - len, css("--v"));
+    }
+    return {right: cx + bw/2, cy};
+  }
+
+  function render(){
+    if (!cache) return;
+    const {f, cur, gh, rx, rv, T} = cache;
+    const [xN, vN] = f(tNow);
+    const xc = css("--x"), vc = css("--v");
+
+    // x–t + ばね
+    let s = setup($("cx"));
+    if (s) {
+      const {g, W, H} = s;
+      const fr = plotFrame(g, W, H, rx, T, "x", 58);
+      zeroLine(g, fr, 0, W - fr.R, "つり合いの位置");
+      if (gh) curve(g, fr, cur.t, gh.x, rx, css("--ghost"), 2, [6,5]);
+      curve(g, fr, cur.t, cur.x, rx, xc, 2.4);
+      const m = drawSpring(g, fr, xN, vN);
+      // おもりとグラフ上の点を結ぶ補助線
+      if (isFinite(xN)) {
+        const py = fr.Y(xN);
+        if (py >= fr.Tp && py <= fr.Tp + fr.ph) {
+          g.save(); g.strokeStyle = xc; g.globalAlpha = .55; g.lineWidth = 1.2; g.setLineDash([3,4]);
+          g.beginPath(); g.moveTo(m.right + 20, py); g.lineTo(fr.X(tNow), py); g.stroke(); g.restore();
+        }
+      }
+      cursor(g, fr, tNow, xN, xc);
+    }
+
+    // dx/dt–t
+    s = setup($("cvv"));
+    if (s) {
+      const {g, W, H} = s;
+      const fr = plotFrame(g, W, H, rv, T, "dx/dt", 26);
+      zeroLine(g, fr, fr.L, W - fr.R);
+      if (gh) curve(g, fr, cur.t, gh.v, rv, css("--ghost"), 2, [6,5]);
+      curve(g, fr, cur.t, cur.v, rv, vc, 2.4);
+      // 速度メーター（左側）
+      const bx = fr.SW/2 - 6;
+      const y0 = fr.Y(0);
+      g.strokeStyle = css("--line"); g.lineWidth = 1;
+      g.beginPath(); g.moveTo(bx, fr.Tp); g.lineTo(bx, fr.Tp + fr.ph); g.stroke();
+      if (isFinite(vN)) {
+        const y1 = Math.max(fr.Tp, Math.min(fr.Tp + fr.ph, fr.Y(vN)));
+        g.fillStyle = vc; g.globalAlpha = .85;
+        g.fillRect(bx - 7, Math.min(y0, y1), 14, Math.abs(y1 - y0));
+        g.globalAlpha = 1;
+        g.save(); g.strokeStyle = vc; g.globalAlpha = .55; g.lineWidth = 1.2; g.setLineDash([3,4]);
+        g.beginPath(); g.moveTo(bx + 12, y1); g.lineTo(fr.X(tNow), y1); g.stroke(); g.restore();
+      }
+      g.fillStyle = css("--muted"); g.font = `11px ${css("--font-body")}`;
+      g.textAlign = "center"; g.textBaseline = "top";
+      g.fillText("速度", bx, fr.Tp + fr.ph + 8);
+      cursor(g, fr, tNow, vN, vc);
+    }
+
+    if (showEn) drawEnergy(xN, vN);
+
+    $("r-t").textContent = `t = ${tNow.toFixed(2)}`;
+    $("r-x").textContent = `x = ${isFinite(xN) ? xN.toFixed(3) : "—"}`;
+    $("r-v").textContent = `dx/dt = ${isFinite(vN) ? vN.toFixed(3) : "—"}`;
+    $("tpos").value = Math.round(tNow / T * 1000);
+  }
+
+  function drawEnergy(xN, vN){
+    const s = setup($("ce")); if (!s) return;
+    const {g, W, H} = s;
+    const {cur, ec, eg, re, T, E0} = cache;
+    const {a, b, c} = state;
+    const fr = plotFrame(g, W, H, re, T, "E", 26);
+    if (re[0] < 0) zeroLine(g, fr, fr.L, W - fr.R);
+    if (eg) curve(g, fr, cur.t, eg.E, re, css("--ghost"), 2, [6,5]);
+    curve(g, fr, cur.t, ec.U, re, css("--x"), 2);
+    curve(g, fr, cur.t, ec.K, re, css("--v"), 2);
+    curve(g, fr, cur.t, ec.E, re, css("--ink"), 3);
+    const K = 0.5*a*vN*vN, U = 0.5*c*xN*xN, E = K + U;
+    // 内訳の棒（c ≥ 0, b ≥ 0 のときだけ）
+    const bx = fr.SW/2 - 6, bw = 18;
+    if (c >= 0 && b >= 0 && E0 > 0 && isFinite(E)) {
+      const y0 = fr.Y(0), yU = fr.Y(U), yE = fr.Y(E), yE0 = fr.Y(E0);
+      g.fillStyle = css("--x"); g.fillRect(bx - bw/2, yU, bw, y0 - yU);
+      g.fillStyle = css("--v"); g.fillRect(bx - bw/2, yE, bw, yU - yE);
+      g.fillStyle = css("--heat"); g.fillRect(bx - bw/2, yE0, bw, yE - yE0);
+      g.strokeStyle = css("--ink"); g.lineWidth = 1; g.strokeRect(bx - bw/2 + .5, yE0 + .5, bw - 1, y0 - yE0 - 1);
+      g.save(); g.strokeStyle = css("--ink"); g.globalAlpha = .5; g.lineWidth = 1.2; g.setLineDash([3,4]);
+      g.beginPath(); g.moveTo(bx + bw/2 + 3, yE); g.lineTo(fr.X(tNow), yE); g.stroke(); g.restore();
+      g.fillStyle = css("--muted"); g.font = `11px ${css("--font-body")}`;
+      g.textAlign = "center"; g.textBaseline = "top";
+      g.fillText("内訳", bx, fr.Tp + fr.ph + 8);
+    }
+    cursor(g, fr, tNow, E, css("--ink"));
+    const f2 = v => isFinite(v) ? v.toFixed(3) : "—";
+    $("r-k").textContent = `K = ${f2(K)}`;
+    $("r-u").textContent = `U = ${f2(U)}`;
+    $("r-e").textContent = `E = ${f2(E)}`;
+    $("r-h").textContent = (b >= 0 && c >= 0) ? `熱 = ${f2(E0 - E)}` : "";
+  }
+
+  // ---------- アニメーション ----------
+  function setPlaying(p){
+    playing = p;
+    $("play").textContent = p ? "一時停止" : "再生";
+    $("play").setAttribute("aria-pressed", p ? "true" : "false");
+    lastTs = null;
+    if (p) requestAnimationFrame(tick);
+  }
+  function tick(ts){
+    if (!playing) return;
+    if (lastTs !== null) {
+      tNow += Math.min(0.1, (ts - lastTs)/1000) * speed;
+      if (tNow >= state.T) { tNow = state.T; render(); setPlaying(false); return; }
+    }
+    lastTs = ts;
+    render();
+    requestAnimationFrame(tick);
+  }
+  $("play").addEventListener("click", () => {
+    if (!playing && tNow >= state.T - 1e-9) tNow = 0;
+    setPlaying(!playing);
+  });
+  $("rewind").addEventListener("click", () => { tNow = 0; render(); });
+  $("speed").addEventListener("change", e => { speed = parseFloat(e.target.value); });
+  $("tpos").addEventListener("input", e => {
+    if (playing) setPlaying(false);
+    tNow = state.T * parseInt(e.target.value, 10) / 1000; render();
+  });
+
+  // ---------- ボタン ----------
+  $("btn-double").addEventListener("click", () => {
+    state.c = state.b*state.b/(4*state.a);
+    syncInputs(); delete errs.c; delete errs.dbl; update();
+  });
+  $("btn-double-a").addEventListener("click", () => {
+    if (state.c <= 0 || state.b === 0) {
+      errs.dbl = state.b === 0
+        ? "b = 0 のときは、a をどう選んでも重解になりません（a > 0 では D < 0 のまま）。"
+        : "c ≤ 0 のときは、a をどう選んでも重解になりません。";
+      showErr(); return;
+    }
+    delete errs.dbl;
+    state.a = state.b*state.b/(4*state.c);
+    syncInputs(); delete errs.a; update();
+  });
+  $("btn-double-b").addEventListener("click", () => {
+    if (state.c < 0) {
+      errs.dbl = "c < 0 のときは b をどう選んでも D > 0 になるので、重解にはできません。";
+      showErr(); return;
+    }
+    delete errs.dbl;
+    state.b = 2*Math.sqrt(state.a*state.c);
+    syncInputs(); delete errs.b; update();
+  });
+  $("btn-ghost").addEventListener("click", () => {
+    ghost = Object.assign({}, state);
+    $("lg-x").hidden = $("lg-v").hidden = $("lg-e").hidden = false;
+    $("ghost-note").textContent = `比較（破線）: a = ${fmt(ghost.a)}, b = ${fmt(ghost.b)}, c = ${fmt(ghost.c)}, x(0) = ${fmt(ghost.x0)}, x′(0) = ${fmt(ghost.v0)}`;
+    compute(); render();
+  });
+  $("btn-clear").addEventListener("click", () => {
+    ghost = null; $("lg-x").hidden = $("lg-v").hidden = $("lg-e").hidden = true; $("ghost-note").textContent = ""; compute(); render();
+  });
+  $("btn-reset").addEventListener("click", () => {
+    Object.assign(state, DEF); for (const k in errs) delete errs[k]; tNow = 0; syncInputs(); update();
+  });
+  $("lock").addEventListener("change", e => { lock = e.target.checked; compute(); render(); });
+  $("btn-en").addEventListener("click", () => {
+    showEn = !showEn;
+    $("en-body").hidden = !showEn; $("en-hint").hidden = showEn;
+    $("btn-en").textContent = showEn ? "エネルギーを隠す" : "エネルギーを表示する";
+    $("btn-en").setAttribute("aria-expanded", showEn ? "true" : "false");
+    render();
+  });
+  $("btn-ana").addEventListener("click", () => {
+    showAna = !showAna;
+    $("ana").hidden = !showAna;
+    $("ana-hint").hidden = showAna;
+    $("btn-ana").textContent = showAna ? "解析解を隠す" : "解析解を表示する";
+    $("btn-ana").setAttribute("aria-expanded", showAna ? "true" : "false");
+    if (showAna) $("ana").innerHTML = analyticHTML();
+  });
+
+  // ---------- 再描画のきっかけ ----------
+  const ro = new ResizeObserver(() => render());
+  ro.observe($("cx")); ro.observe($("cvv")); ro.observe($("ce"));
+  try { window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", render); } catch(e){}
+  new MutationObserver(render).observe(document.documentElement, {attributes:true, attributeFilter:["data-theme"]});
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(render);
+
+  syncInputs();
+  update();
+})();
+</script>
 </body>
 </html>
